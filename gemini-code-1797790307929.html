@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MAGNUS OPUS — Laboratório de Composição Eletrônica</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-badge">MIDI LAB</span>
+        <h1>MAGNUS OPUS</h1>
+        <p class="subtitle">Plataforma de geração procedural de música eletrônica para FL Studio</p>
+      </div>
+      <div class="status-pill" id="app-status" aria-live="polite">
+        <span class="status-dot"></span>
+        <span id="app-status-text">Inicializando módulos...</span>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <section class="intro-card">
+        <h2>Estrutura Base Operacional</h2>
+        <p>
+          Selecione uma das nove categorias abaixo para testar a navegação inicial.
+          Os algoritmos musicais, prévia sonora e exportação MIDI serão conectados nas próximas sessões.
+        </p>
+      </section>
+
+      <section aria-labelledby="categories-title">
+        <div class="section-header">
+          <h2 id="categories-title">Categorias do Laboratório</h2>
+          <span class="section-meta" id="category-count">9 instrumentos</span>
+        </div>
+        <div class="category-grid" id="category-grid"></div>
+      </section>
+
+      <section class="selection-panel" id="selection-panel" aria-live="polite">
+        <div class="selection-label">Categoria selecionada</div>
+        <h3 id="selected-name">Nenhuma categoria selecionada</h3>
+        <p id="selected-description">
+          Clique em qualquer cartão acima para confirmar que a interação modular está funcionando.
+        </p>
+        <div class="selection-meta">
+          <span>Arquivo futuro:</span>
+          <code id="selected-module">—</code>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span>MAGNUS OPUS · Sessão 1.1 · HTML5, CSS3 e JavaScript Puro</span>
+      <span>Sem frameworks · Sem compilação</span>
+    </footer>
+  </div>
+
+  <script type="module" src="script.js"></script>
+</body>
+</html>

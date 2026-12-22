@@ -1,5 +1,6 @@
 import { renderWorkspace } from "./js/components/workspaceView.js";
 import { createStatusController } from "./js/components/statusBar.js";
+import { renderTabs } from "./js/components/ui/tabs.js";
 
 const SCALE_LABELS = {
   minor: "Menor Natural",
@@ -167,15 +168,15 @@ function init() {
   const tabList = document.getElementById("tab-list");
   const workspaceArea = document.getElementById("workspace-area");
 
+  let tabsController = null;
+
   function openTab(categoryId) {
     const category = CATEGORIES.find((item) => item.id === categoryId) || CATEGORIES[0];
     globalState.activeCategoryId = category.id;
 
-    tabList.querySelectorAll(".tab-button").forEach((btn) => {
-      const isActive = btn.dataset.categoryId === category.id;
-      btn.classList.toggle("is-active", isActive);
-      btn.setAttribute("aria-selected", String(isActive));
-    });
+    if (tabsController) {
+      tabsController.setActive(category.id);
+    }
 
     renderWorkspace(workspaceArea, category, globalState, {
       onGenerate: (cat) => {
@@ -191,31 +192,18 @@ function init() {
           `Exportação MIDI de ${cat.name} indisponível nesta sessão. O exportador .mid será conectado após os motores musicais.`,
           "MIDI pendente"
         );
+      },
+      onTransport: (actionId, cat) => {
+        status.setStatus(
+          "loading",
+          `Controle "${actionId.toUpperCase()}" de ${cat.name} pronto na interface, aguardando conexão com a Web Audio API.`,
+          "Áudio pendente"
+        );
       }
     });
   }
 
-  // Monta as 9 abas
-  CATEGORIES.forEach((category) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "tab-button";
-    button.role = "tab";
-    button.dataset.categoryId = category.id;
-    button.setAttribute("aria-selected", "false");
-
-    const idx = document.createElement("span");
-    idx.className = "tab-index";
-    idx.textContent = category.indexLabel;
-
-    const label = document.createElement("span");
-    label.textContent = category.name;
-
-    button.appendChild(idx);
-    button.appendChild(label);
-    button.addEventListener("click", () => openTab(category.id));
-    tabList.appendChild(button);
-  });
+  tabsController = renderTabs(tabList, CATEGORIES, globalState.activeCategoryId, openTab);
 
   // Conecta painel de configurações globais ao estado real
   document.getElementById("global-bpm").addEventListener("input", (e) => {

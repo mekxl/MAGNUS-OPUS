@@ -7,52 +7,135 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <header class="app-header">
+  <div class="studio-shell">
+    <!-- Cabeçalho -->
+    <header class="studio-header">
       <div class="brand">
-        <span class="brand-badge">MIDI LAB</span>
-        <h1>MAGNUS OPUS</h1>
-        <p class="subtitle">Plataforma de geração procedural de música eletrônica para FL Studio</p>
+        <div class="brand-mark" aria-hidden="true">MO</div>
+        <div class="brand-text">
+          <h1>MAGNUS OPUS</h1>
+          <p>Laboratório procedural de composição eletrônica · MIDI Lab</p>
+        </div>
       </div>
-      <div class="status-pill" id="app-status" aria-live="polite">
-        <span class="status-dot"></span>
-        <span id="app-status-text">Inicializando módulos...</span>
+
+      <div class="header-actions">
+        <div class="status-badge" id="status-badge" data-state="idle" role="status" aria-live="polite">
+          <span class="status-indicator" aria-hidden="true"></span>
+          <span id="status-badge-text">Sistema pronto</span>
+        </div>
       </div>
     </header>
 
-    <main class="app-main">
-      <section class="intro-card">
-        <h2>Estrutura Base Operacional</h2>
-        <p>
-          Selecione uma das nove categorias abaixo para testar a navegação inicial.
-          Os algoritmos musicais, prévia sonora e exportação MIDI serão conectados nas próximas sessões.
-        </p>
-      </section>
+    <!-- Navegação por abas -->
+    <nav class="tab-bar" aria-label="Categorias de instrumentos">
+      <div class="tab-list" id="tab-list" role="tablist"></div>
+    </nav>
 
-      <section aria-labelledby="categories-title">
-        <div class="section-header">
-          <h2 id="categories-title">Categorias do Laboratório</h2>
-          <span class="section-meta" id="category-count">9 instrumentos</span>
+    <!-- Barra de feedback (loading / sucesso / erro) -->
+    <div class="feedback-banner" id="feedback-banner" data-state="idle" role="alert" aria-live="polite" hidden>
+      <span class="feedback-icon" id="feedback-icon" aria-hidden="true"></span>
+      <span class="feedback-message" id="feedback-message"></span>
+      <button type="button" class="feedback-close" id="feedback-close" aria-label="Fechar aviso">×</button>
+    </div>
+
+    <!-- Layout principal -->
+    <div class="studio-layout">
+      <!-- Painel de configurações globais -->
+      <aside class="panel global-panel" aria-labelledby="global-settings-title">
+        <div class="panel-header">
+          <h2 id="global-settings-title">Configurações Globais</h2>
+          <span class="panel-tag">GLOBAL</span>
         </div>
-        <div class="category-grid" id="category-grid"></div>
-      </section>
 
-      <section class="selection-panel" id="selection-panel" aria-live="polite">
-        <div class="selection-label">Categoria selecionada</div>
-        <h3 id="selected-name">Nenhuma categoria selecionada</h3>
-        <p id="selected-description">
-          Clique em qualquer cartão acima para confirmar que a interação modular está funcionando.
-        </p>
-        <div class="selection-meta">
-          <span>Arquivo futuro:</span>
-          <code id="selected-module">—</code>
+        <div class="control-stack">
+          <div class="field">
+            <label for="global-bpm">BPM</label>
+            <div class="input-with-unit">
+              <input type="number" id="global-bpm" min="60" max="200" step="1" value="128" />
+              <span class="unit">BPM</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="global-root">Tonalidade</label>
+            <select id="global-root">
+              <option value="C">C (Dó)</option>
+              <option value="C#">C# / Db</option>
+              <option value="D">D (Ré)</option>
+              <option value="D#">D# / Eb</option>
+              <option value="E">E (Mi)</option>
+              <option value="F">F (Fá)</option>
+              <option value="F#">F# / Gb</option>
+              <option value="G">G (Sol)</option>
+              <option value="G#">G# / Ab</option>
+              <option value="A" selected>A (Lá)</option>
+              <option value="A#">A# / Bb</option>
+              <option value="B">B (Si)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="global-scale">Escala</label>
+            <select id="global-scale">
+              <option value="minor" selected>Menor Natural</option>
+              <option value="harmonic-minor">Menor Harmônica</option>
+              <option value="phrygian">Frígio</option>
+              <option value="dorian">Dórico</option>
+              <option value="major">Maior</option>
+              <option value="pentatonic-minor">Pentatônica Menor</option>
+            </select>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="global-bars">Compassos</label>
+              <select id="global-bars">
+                <option value="1">1 Bar</option>
+                <option value="2">2 Bars</option>
+                <option value="4" selected>4 Bars</option>
+                <option value="8">8 Bars</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="global-octave">Oitava</label>
+              <select id="global-octave">
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3" selected>3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+              </select>
+            </div>
+          </div>
         </div>
-      </section>
-    </main>
 
-    <footer class="app-footer">
-      <span>MAGNUS OPUS · Sessão 1.1 · HTML5, CSS3 e JavaScript Puro</span>
-      <span>Sem frameworks · Sem compilação</span>
+        <div class="global-summary" id="global-summary">
+          <div class="summary-title">Sessão Atual</div>
+          <code id="session-readout">128 BPM · A Menor Natural · 4 Bars</code>
+        </div>
+      </aside>
+
+      <!-- Área principal de conteúdo (aba ativa) -->
+      <main class="workspace-area" id="workspace-area" role="tabpanel" aria-live="polite">
+        <!-- Conteúdo preenchido dinamicamente por workspaceView.js -->
+      </main>
+    </div>
+
+    <!-- Rodapé -->
+    <footer class="studio-footer">
+      <div class="footer-info">
+        <span>MAGNUS OPUS · Interface Principal (Sessão 2.1)</span>
+        <span class="separator">·</span>
+        <span>HTML5 · CSS3 · Vanilla JS</span>
+      </div>
+
+      <div class="state-tester" aria-label="Testar estados visuais da interface">
+        <span class="tester-label">Testar estados:</span>
+        <button type="button" class="btn-chip" data-test-state="loading">Carregando</button>
+        <button type="button" class="btn-chip" data-test-state="success">Sucesso</button>
+        <button type="button" class="btn-chip" data-test-state="error">Erro</button>
+      </div>
     </footer>
   </div>
 

@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MAGNUS OPUS — Teste de Compatibilidade MIDI</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .test-shell {
+      max-width: 920px;
+      margin: 28px auto;
+      padding: 0 20px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .test-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .test-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: #0e1118;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 0.88rem;
+    }
+    .test-item.pass { border-left: 3px solid #2dd483; }
+    .test-item.fail { border-left: 3px solid #f25f5c; }
+    .test-badge {
+      font-family: ui-monospace, monospace;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+    .test-badge.pass { color: #2dd483; background: rgba(45, 212, 131, 0.14); }
+    .test-badge.fail { color: #f25f5c; background: rgba(242, 95, 92, 0.14); }
+    .samples-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+    }
+    .sample-card {
+      background: #0e1118;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .sample-card p {
+      font-size: 0.8rem;
+      color: #98a2b8;
+      flex: 1;
+    }
+    .back-link {
+      color: #86a0ff;
+      text-decoration: none;
+      font-size: 0.85rem;
+    }
+    .back-link:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <main class="test-shell">
+    <header class="panel">
+      <div class="panel-header">
+        <h2>MAGNUS OPUS · Sessão 4.2</h2>
+        <span class="panel-tag" id="summary-tag">Executando...</span>
+      </div>
+      <h1 style="font-size: 1.4rem; margin-bottom: 6px;">Testes de Compatibilidade MIDI (FL Studio)</h1>
+      <p style="color: #98a2b8; font-size: 0.9rem; margin-bottom: 10px;">
+        Auditoria de validade binária, BPM, compasso, duração, velocity, oitavas e faixas independentes.
+      </p>
+      <a class="back-link" href="index.html">← Voltar para a interface principal</a>
+    </header>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h3>Resultados da Auditoria</h3>
+        <span class="panel-tag">SMF TYPE 1</span>
+      </div>
+      <div class="test-list" id="test-list"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h3>Exemplos de MIDI para Testar no FL Studio</h3>
+        <span class="panel-tag">6 ARQUIVOS .MID</span>
+      </div>
+      <div class="samples-grid" id="samples-grid"></div>
+      <p id="download-status" style="margin-top: 12px; font-size: 0.84rem; color: #2dd483;"></p>
+    </section>
+  </main>
+
+  <script type="module">
+    import { runMidiCompatibilityTests } from "./magnus-opus/js/engines/midi/midiCompatibility.test.js";
+    import { exportSingleTrackMidi, downloadMidiFile } from "./magnus-opus/js/engines/midi/midiExport.js";
+
+    const listEl = document.getElementById("test-list");
+    const summaryTag = document.getElementById("summary-tag");
+    const statusEl = document.getElementById("download-status");
+
+    const results = runMidiCompatibilityTests();
+    const passedCount = results.filter((r) => r.passed).length;
+
+    summaryTag.textContent = `${passedCount}/${results.length} PASS`;
+    if (passedCount === results.length) {
+      summaryTag.style.color = "#2dd483";
+      summaryTag.style.borderColor = "rgba(45, 212, 131, 0.45)";
+      summaryTag.style.background = "rgba(45, 212, 131, 0.12)";
+    } else {
+      summaryTag.style.color = "#f25f5c";
+      summaryTag.style.borderColor = "rgba(242, 95, 92, 0.45)";
+      summaryTag.style.background = "rgba(242, 95, 92, 0.12)";
+    }
+
+    results.forEach((result) => {
+      const row = document.createElement("div");
+      row.className = `test-item ${result.passed ? "pass" : "fail"}`;
+      const text = document.createElement("div");
+      text.textContent = result.passed ? result.name : `${result.name} — ${result.detail}`;
+      const badge = document.createElement("span");
+      badge.className = `test-badge ${result.passed ? "pass" : "fail"}`;
+      badge.textContent = result.passed ? "PASS" : "FAIL";
+      row.appendChild(text);
+      row.appendChild(badge);
+      listEl.appendChild(row);
+    });
+
+    const samples = [
+      {
+        title: "1. COM BPM (132 BPM · 4/4)",
+        desc: "4 compassos de acordes Am - F - G - Em com Set Tempo embutido.",
+        action: () =>
+          exportSingleTrackMidi({
+            bpm: 132,
+            timeSignature: "4/4",
+            includeTempo: true,
+            fileName: "01-com-bpm-132.mid",
+            track: {
+              name: "Chords 132BPM",
+              notes: [
+                { midi: "A3", startBeat: 0, durationBeats: 4, velocity: 95 },
+                { midi: "C4", startBeat: 0, durationBeats: 4, velocity: 90 },
+                { midi: "E4", startBeat: 0, durationBeats: 4, velocity: 90 },
+                { midi: "F3", startBeat: 4, durationBeats: 4, velocity: 95 },
+                { midi: "A3", startBeat: 4, durationBeats: 4, velocity: 90 },
+                { midi: "C4", startBeat: 4, durationBeats: 4, velocity: 90 },
+                { midi: "G3", startBeat: 8, durationBeats: 4, velocity: 95 },
+                { midi: "B3", startBeat: 8, durationBeats: 4, velocity: 90 },
+                { midi: "D4", startBeat: 8, durationBeats: 4, velocity: 90 },
+                { midi: "E3", startBeat: 12, durationBeats: 4, velocity: 95 },
+                { midi: "G3", startBeat: 12, durationBeats: 4, velocity: 90 },
+                { midi: "B3", startBeat: 12, durationBeats: 4, velocity: 90 }
+              ]
+            }
+          })
+      },
+      {
+        title: "2. SEM BPM (Depende da DAW)",
+        desc: "Mesma linha de baixo sem Set Tempo — segue o BPM atual do FL Studio.",
+        action: () =>
+          exportSingleTrackMidi({
+            bpm: 128,
+            timeSignature: "4/4",
+            includeTempo: false,
+            fileName: "02-sem-bpm-bass.mid",
+            track: {
+              name: "Bass Sem Tempo",
+              notes: [
+                { midi: "A2", startBeat: 0, durationBeats: 0.5, velocity: 112 },
+                { midi: "A2", startBeat: 0.75, durationBeats: 0.25, velocity: 96 },
+                { midi: "A2", startBeat: 1.5, durationBeats: 0.5, velocity: 108 },
+                { midi: "C3", startBeat: 2.5, durationBeats: 0.5, velocity: 100 },
+                { midi: "G2", startBeat: 3.5, durationBeats: 0.5, velocity: 104 }
+              ]
+            }
+          })
+      },
+      {
+        title: "3. Compasso 3/4 (Valsa)",
+        desc: "2 compassos em 3/4 (6 beats totais) para validar Time Signature.",
+        action: () =>
+          exportSingleTrackMidi({
+            bpm: 115,
+            timeSignature: "3/4",
+            fileName: "03-compasso-3-4.mid",
+            track: {
+              name: "Compasso 3-4",
+              notes: [
+                { midi: "C4", startBeat: 0, durationBeats: 1, velocity: 110 },
+                { midi: "E4", startBeat: 1, durationBeats: 1, velocity: 82 },
+                { midi: "G4", startBeat: 2, durationBeats: 1, velocity: 82 },
+                { midi: "B3", startBeat: 3, durationBeats: 1, velocity: 110 },
+                { midi: "D4", startBeat: 4, durationBeats: 1, velocity: 82 },
+                { midi: "G4", startBeat: 5, durationBeats: 1, velocity: 82 }
+              ]
+            }
+          })
+      },
+      {
+        title: "4. Teste de Velocity (Rampa)",
+        desc: "8 notas subindo de velocity 30 até 127 para conferir dinâmica.",
+        action: () =>
+          exportSingleTrackMidi({
+            bpm: 128,
+            timeSignature: "4/4",
+            fileName: "04-velocity-rampa.mid",
+            track: {
+              name: "Velocity Ramp",
+              notes: [30, 45, 60, 75, 90, 105, 118, 127].map((v, i) => ({
+                midi: "A3",
+                startBeat: i * 0.5,
+                durationBeats: 0.4,
+                velocity: v
+              }))
+            }
+          })
+      },
+      {
+        title: "5. Teste de Oitavas (C2 → C5)",
+        desc: "MIDI 36, 48, 60, 72. No FL Studio aparecem como C3, C4, C5, C6.",
+        action: () =>
+          exportSingleTrackMidi({
+            bpm: 120,
+            timeSignature: "4/4",
+            fileName: "05-oitavas-c2-c5.mid",
+            track: {
+              name: "Oitavas",
+              notes: [
+                { midi: 36, startBeat: 0, durationBeats: 1, velocity: 100 },
+                { midi: 48, startBeat: 1, durationBeats: 1, velocity: 100 },
+                { midi: 60, startBeat: 2, durationBeats: 1, velocity: 100 },
+                { midi: 72, startBeat: 3, durationBeats: 1, velocity: 100 }
+              ]
+            }
+          })
+      },
+      {
+        title: "6. Multi-Track (3 Canais)",
+        desc: "Bass (canal 1) + Lead (canal 2) + Kick (canal 10) no mesmo .mid.",
+        action: () =>
+          downloadMidiFile(
+            {
+              bpm: 128,
+              timeSignature: "4/4",
+              tracks: [
+                { name: "Bass", channel: 0, notes: [{ midi: "A2", startBeat: 0, durationBeats: 1, velocity: 112 }, { midi: "A2", startBeat: 2, durationBeats: 1, velocity: 112 }] },
+                { name: "Lead", channel: 1, notes: [{ midi: "E4", startBeat: 0, durationBeats: 0.5, velocity: 100 }, { midi: "C5", startBeat: 1.5, durationBeats: 0.5, velocity: 105 }] },
+                { name: "Kick", channel: 9, notes: [0, 1, 2, 3].map((b) => ({ midi: 36, startBeat: b, durationBeats: 0.25, velocity: 125 })) }
+              ]
+            },
+            "06-multitrack-3-canais.mid"
+          )
+      }
+    ];
+
+    const grid = document.getElementById("samples-grid");
+    samples.forEach((sample) => {
+      const card = document.createElement("div");
+      card.className = "sample-card";
+      const h = document.createElement("strong");
+      h.textContent = sample.title;
+      const p = document.createElement("p");
+      p.textContent = sample.desc;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn btn-secondary";
+      btn.textContent = "Baixar .mid";
+      btn.addEventListener("click", () => {
+        const info = sample.action();
+        statusEl.textContent = `Baixado: ${info.fileName} (${info.byteLength} bytes)`;
+      });
+      card.appendChild(h);
+      card.appendChild(p);
+      card.appendChild(btn);
+      grid.appendChild(card);
+    });
+
+    console.table(results);
+  </script>
+</body>
+</html>

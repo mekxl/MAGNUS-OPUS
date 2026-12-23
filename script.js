@@ -15,17 +15,27 @@ import { generateArp, ARP_DIRECTIONS, ARP_SUBDIVISIONS } from "./magnus-opus/js/
 import { generateChordStab, STAB_GENRES } from "./magnus-opus/js/generators/chordGenerator.js";
 import { generateSynth, SYNTH_MODES } from "./magnus-opus/js/generators/synthGenerator.js";
 
+import {
+  GM_DRUM_MAP,
+  generateKick,
+  generateClap,
+  generateSnare,
+  generateClosedHiHat,
+  generateOpenHiHat,
+  generateRide,
+  generateShaker,
+  generatePercussion,
+  generateCymbals
+} from "./magnus-opus/js/generators/drumsGenerator.js";
+
 import { renderBassWorkspace, renderSubBassWorkspace } from "./magnus-opus/js/components/bassPanel.js";
 import { renderLeadWorkspace } from "./magnus-opus/js/components/leadPanel.js";
 import { renderMelodicWorkspace } from "./magnus-opus/js/components/melodicPanel.js";
+import { renderDrumsWorkspace } from "./magnus-opus/js/components/drumsPanel.js";
 
 const CATEGORIES = [
   {
-    id: "synth",
-    indexLabel: "01",
-    name: "Synth",
-    role: "Experimental",
-    fileName: "Synth.mid",
+    id: "synth", indexLabel: "01", name: "Synth", role: "Experimental", fileName: "Synth.mid",
     description: "Sequências sintéticas próprias: repetitivas, rítmicas, minimalistas, atmosféricas e experimentais.",
     controls: [
       { id: "mode", label: "Modo Synth", type: "select", options: Object.entries(SYNTH_MODES).map(([value, label]) => ({ value, label })) },
@@ -37,11 +47,7 @@ const CATEGORIES = [
   },
   { id: "lead", indexLabel: "02", name: "Lead", role: "Melodia", description: "Melodias principais com motivos e desenvolvimento." },
   {
-    id: "pad",
-    indexLabel: "03",
-    name: "Pad",
-    role: "Atmosfera",
-    fileName: "Pad.mid",
+    id: "pad", indexLabel: "03", name: "Pad", role: "Atmosfera", fileName: "Pad.mid",
     description: "Acordes sustentados, inversões, voicings e notas de transição para camadas de fundo.",
     controls: [
       { id: "atmosphere", label: "Atmosfera", type: "select", options: Object.values(PAD_ATMOSPHERES).map((a) => ({ value: a.id, label: a.name })) },
@@ -54,11 +60,7 @@ const CATEGORIES = [
     ]
   },
   {
-    id: "pluck",
-    indexLabel: "04",
-    name: "Pluck",
-    role: "Percussivo",
-    fileName: "Pluck.mid",
+    id: "pluck", indexLabel: "04", name: "Pluck", role: "Percussivo", fileName: "Pluck.mid",
     description: "Sequências curtas e percussivas com síncopes e pequenos arpejos.",
     controls: [
       { id: "bars", label: "Compassos", type: "select", isNumber: true, options: [1, 2, 4, 8].map((b) => ({ value: String(b), label: `${b} Bar${b > 1 ? "s" : ""}` })) },
@@ -71,11 +73,7 @@ const CATEGORIES = [
     ]
   },
   {
-    id: "arp",
-    indexLabel: "05",
-    name: "Arp",
-    role: "Arpejo",
-    fileName: "Arp.mid",
+    id: "arp", indexLabel: "05", name: "Arp", role: "Arpejo", fileName: "Arp.mid",
     description: "Arpejos que acompanham as mudanças de acordes de uma progressão.",
     controls: [
       { id: "direction", label: "Direção", type: "select", options: Object.entries(ARP_DIRECTIONS).map(([value, label]) => ({ value, label })) },
@@ -90,11 +88,7 @@ const CATEGORIES = [
     ]
   },
   {
-    id: "chord-stab",
-    indexLabel: "06",
-    name: "Chord / Stab",
-    role: "Harmonia",
-    fileName: "Chord_Stab.mid",
+    id: "chord-stab", indexLabel: "06", name: "Chord / Stab", role: "Harmonia", fileName: "Chord_Stab.mid",
     description: "Stabs curtos e acordes sincopados para Techno, House e Trance.",
     controls: [
       { id: "genre", label: "Gênero", type: "select", options: Object.values(STAB_GENRES).map((g) => ({ value: g.id, label: g.name })) },
@@ -108,24 +102,9 @@ const CATEGORIES = [
   },
   { id: "bass", indexLabel: "07", name: "Bass", role: "Graves", description: "Linhas de baixo com peso, groove e encaixe harmônico." },
   { id: "sub-bass", indexLabel: "08", name: "Sub Bass", role: "Subgraves", description: "Fundação grave limpa e estável." },
-  {
-    id: "drums",
-    indexLabel: "09",
-    name: "Drums",
-    role: "Ritmo",
-    description: "Padrões rítmicos de bateria para canais separados no FL Studio.",
-    modulePath: "magnus-opus/js/generators/drumsGenerator.js",
-    visualizerTitle: "Step Sequencer — Drums",
-    rows: ["Kick", "Snare", "Clap", "OH Hat", "CH Hat", "Perc"],
-    controls: [
-      { id: "groove", label: "Padrão", type: "select", options: ["Four-on-the-Floor", "Breakbeat", "Minimal", "Hard Groove"], default: "Four-on-the-Floor" },
-      { id: "density", label: "Preenchimento", type: "range", min: 10, max: 100, default: 50, unit: "%" },
-      { id: "swing", label: "Swing", type: "range", min: 0, max: 50, default: 12, unit: "%" }
-    ]
-  }
+  { id: "drums", indexLabel: "09", name: "Drums", role: "Ritmo", description: "9 geradores independentes de bateria e percussão." }
 ];
 
-// Estados independentes por camada
 const stateMap = {
   bass: { params: { genre: "dark-techno", algorithm: "hypnotic", bars: 4, groove: 55, syncopation: 40, density: 65, complexity: 45, repetition: 65, variation: 35, octaveMove: 30, noteDuration: 28 }, result: null, locked: false },
   "sub-bass": { params: { mode: "sustained", useBassRef: false, bars: 4, density: 45, variation: 20, octaveMove: 15 }, result: null, locked: false },
@@ -137,7 +116,21 @@ const stateMap = {
   synth: { params: { mode: "experimental", bars: 4, density: 55, complexity: 55, variation: 40 }, result: null, locked: false }
 };
 
-let activeCategoryId = "pad";
+const drumsParams = { genre: "dark-techno", kickStyle: "four-on-the-floor", bars: 4, density: 65, variation: 25, swing: 12 };
+const drumsResults = {};
+const drumGenerators = {
+  kick: (opts) => generateKick({ ...opts, style: drumsParams.kickStyle }),
+  clap: generateClap,
+  snare: generateSnare,
+  "closed-hi-hat": generateClosedHiHat,
+  "open-hi-hat": generateOpenHiHat,
+  ride: generateRide,
+  shaker: generateShaker,
+  percussion: generatePercussion,
+  cymbals: generateCymbals
+};
+
+let activeCategoryId = "drums";
 
 function updateSessionReadout(cfg) {
   const readout = document.getElementById("session-readout");
@@ -173,7 +166,7 @@ function init() {
     if (id === "chord-stab") slot.result = generateChordStab(base);
     if (id === "synth") slot.result = generateSynth(base);
 
-    status.setStatus("success", `${id.toUpperCase()} gerado (${slot.result.meta.noteCount} notas). Outras camadas intactas.`, "Gerado");
+    status.setStatus("success", `${id.toUpperCase()} gerado (${slot.result.meta.noteCount} notas).`, "Gerado");
     openTab(id);
   }
 
@@ -185,12 +178,54 @@ function init() {
     status.setStatus("success", `Arquivo ${info.fileName} baixado (${info.byteLength} bytes).`, "MIDI exportado");
   }
 
+  function runDrumElement(id) {
+    const cfg = musicalState.getGlobalConfig();
+    const fn = drumGenerators[id];
+    if (!fn) return;
+    drumsResults[id] = fn({
+      genre: drumsParams.genre,
+      bars: drumsParams.bars,
+      timeSignature: cfg.timeSignature,
+      bpm: cfg.bpm,
+      density: drumsParams.density,
+      variation: drumsParams.variation,
+      swing: drumsParams.swing
+    });
+  }
+
   function openTab(categoryId) {
     const category = CATEGORIES.find((item) => item.id === categoryId) || CATEGORIES[0];
     activeCategoryId = category.id;
     if (tabsController) tabsController.setActive(category.id);
-
     const cfg = musicalState.getEffectiveConfig(category.id);
+
+    if (category.id === "drums") {
+      renderDrumsWorkspace(workspaceArea, drumsParams, drumsResults, cfg, {
+        onChangeParam: (k, v) => { drumsParams[k] = v; },
+        onGenerateAll: () => {
+          Object.keys(drumGenerators).forEach((id) => runDrumElement(id));
+          status.setStatus("success", "Todos os 9 elementos de bateria gerados independentemente.", "Kit pronto");
+          openTab("drums");
+        },
+        onGenerateOne: (id) => {
+          runDrumElement(id);
+          status.setStatus("success", `${GM_DRUM_MAP[id].name} gerado (${drumsResults[id].meta.noteCount} notas).`, "Gerado");
+          openTab("drums");
+        },
+        onDownloadOne: (id) => {
+          const res = drumsResults[id];
+          if (!res) return;
+          const info = exportSingleTrackMidi({
+            track: res.track,
+            bpm: cfg.bpm,
+            timeSignature: cfg.timeSignature,
+            fileName: GM_DRUM_MAP[id].fileName
+          });
+          status.setStatus("success", `Arquivo ${info.fileName} baixado (${info.byteLength} bytes).`, "MIDI exportado");
+        }
+      });
+      return;
+    }
 
     if (category.id === "bass") {
       renderBassWorkspace(workspaceArea, stateMap.bass.params, stateMap.bass.result, cfg, {
@@ -237,11 +272,7 @@ function init() {
       return;
     }
 
-    renderWorkspace(workspaceArea, category, cfg, {
-      onGenerate: (cat) => status.setStatus("loading", `${cat.name} será implementado na próxima fase.`, "Pendente"),
-      onExport: (cat) => status.setStatus("error", `Exportação MIDI de ${cat.name} pendente.`, "Pendente"),
-      onTransport: (actionId) => status.setStatus("loading", `Controle "${actionId.toUpperCase()}" aguardando áudio.`, "Áudio pendente")
-    });
+    renderWorkspace(workspaceArea, category, cfg, {});
   }
 
   try {
@@ -273,7 +304,7 @@ function init() {
     });
 
     updateSessionReadout(musicalState.getGlobalConfig());
-    openTab("pad");
+    openTab("drums");
     status.setStatus("idle");
   } catch (err) {
     console.error(err);

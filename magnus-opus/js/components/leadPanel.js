@@ -1,5 +1,5 @@
 /**
- * MAGNUS OPUS — Painel Interativo de Lead (5.3) + Compatibilidade (5.4)
+ * MAGNUS OPUS — Painel Interativo de Lead (Reconstruído) + Compatibilidade
  */
 
 import { createCard } from "./ui/card.js";
@@ -8,18 +8,12 @@ import { createSlider } from "./ui/slider.js";
 import { createSelectField } from "./ui/selectField.js";
 import { createMessage } from "./ui/message.js";
 import { midiToNote } from "../engines/theory/notes.js";
-import { LEAD_STYLES, LEAD_ALGORITHMS } from "../generators/leadGenerator.js";
+import { LEAD_STYLES, LEAD_ALGORITHMS, CONTOUR_TYPES } from "../generators/leadGenerator.js";
 
 function renderLeadPreview(track) {
   const container = document.createElement("div");
-
   if (!track || !track.notes || track.notes.length === 0) {
-    container.appendChild(
-      createMessage({
-        text: "Clique em Gerar para criar uma melodia de Lead com motivos, pausas e desenvolvimento.",
-        type: "info"
-      })
-    );
+    container.appendChild(createMessage({ text: "Clique em Gerar para criar uma frase de Lead com contorno, pausas e desenvolvimento.", type: "info" }));
     return container;
   }
 
@@ -45,7 +39,7 @@ function renderLeadPreview(track) {
       const cellStart = step * 0.25;
       const cellEnd = cellStart + 0.25;
       const hasNote = pool.some(
-        (n) => n.midi === midi && n.startBeat >= cellStart - 0.05 && n.startBeat < cellEnd - 0.05
+        (n) => n.midi === midi && n.startBeat <= cellEnd - 0.05 && n.startBeat + n.durationBeats > cellStart + 0.04
       );
       const cell = document.createElement("div");
       const classes = ["grid-cell"];
@@ -65,12 +59,7 @@ function renderCompatibilityCard(report) {
   body.className = "control-stack";
 
   if (!report || !report.ready) {
-    body.appendChild(
-      createMessage({
-        text: report?.summary || "Gere ao menos duas camadas para ver a análise de compatibilidade.",
-        type: "info"
-      })
-    );
+    body.appendChild(createMessage({ text: report?.summary || "Gere ao menos duas camadas para ver a análise.", type: "info" }));
   } else {
     report.checks.forEach((item) => {
       const row = document.createElement("div");
@@ -81,123 +70,53 @@ function renderCompatibilityCard(report) {
     });
   }
 
-  return createCard({
-    title: "Compatibilidade: Bass · Sub Bass · Lead",
-    tag: report?.ready ? report.summary : "AGUARDANDO",
-    children: [body]
-  });
+  return createCard({ title: "Compatibilidade: Bass · Sub Bass · Lead", tag: report?.ready ? report.summary : "AGUARDANDO", children: [body] });
 }
 
-export function renderLeadWorkspace(
-  container,
-  params,
-  result,
-  isLocked,
-  compatibilityReport,
-  globalConfig,
-  callbacks
-) {
+export function renderLeadWorkspace(container, params, result, isLocked, compatibilityReport, globalConfig, callbacks) {
   container.innerHTML = "";
 
   const headerCard = createCard({ className: "workspace-header" });
   const titleGroup = document.createElement("div");
   titleGroup.className = "workspace-title-group";
   titleGroup.innerHTML = `
-    <span class="workspace-kicker">Aba 02 · Melodia · Sessão 5.3</span>
+    <span class="workspace-kicker">Aba 02 · Melodia · Motor Inteligente</span>
     <h2>Lead</h2>
-    <p>Melodias principais com motivos, frases, pausas e desenvolvimento. Exportação independente em <code>Lead.mid</code>.</p>
+    <p>Frases melódicas com contorno, pausas intencionais, avaliação de candidatos e exportação em <code>Lead.mid</code>.</p>
   `;
 
   const actionBar = document.createElement("div");
   actionBar.className = "action-bar";
-  actionBar.appendChild(
-    createButton({
-      label: isLocked ? "Travado (Lock)" : "Travar",
-      variant: "ghost",
-      className: isLocked ? "is-locked-btn" : "",
-      onClick: () => callbacks.onToggleLock()
-    })
-  );
-  actionBar.appendChild(
-    createButton({
-      label: "Gerar",
-      variant: "primary",
-      disabled: isLocked,
-      onClick: () => callbacks.onGenerate()
-    })
-  );
-  actionBar.appendChild(
-    createButton({
-      label: "Regenerar",
-      variant: "secondary",
-      disabled: isLocked,
-      onClick: () => callbacks.onRegenerate()
-    })
-  );
-  actionBar.appendChild(
-    createButton({
-      label: "Baixar Lead.mid",
-      variant: "secondary",
-      disabled: !result,
-      onClick: () => callbacks.onDownload()
-    })
-  );
-
-  headerCard.appendChild(titleGroup);
-  headerCard.appendChild(actionBar);
+  actionBar.appendChild(createButton({ label: isLocked ? "Travado (Lock)" : "Travar", variant: "ghost", className: isLocked ? "is-locked-btn" : "", onClick: () => callbacks.onToggleLock() }));
+  actionBar.appendChild(createButton({ label: "Gerar", variant: "primary", disabled: isLocked, onClick: () => callbacks.onGenerate() }));
+  actionBar.appendChild(createButton({ label: "Regenerar", variant: "secondary", disabled: isLocked, onClick: () => callbacks.onRegenerate() }));
+  actionBar.appendChild(createButton({ label: "Baixar Lead.mid", variant: "secondary", disabled: !result, onClick: () => callbacks.onDownload() }));
+  headerCard.append(titleGroup, actionBar);
 
   const grid = document.createElement("div");
   grid.className = "controls-grid";
+  grid.appendChild(createSelectField({ id: "lead-style", label: "Estilo Musical", options: Object.values(LEAD_STYLES).map((s) => ({ value: s.id, label: s.name })), value: params.style, onChange: (v) => callbacks.onChangeParam("style", v) }));
+  grid.appendChild(createSelectField({ id: "lead-algorithm", label: "Algoritmo Melódico", options: Object.entries(LEAD_ALGORITHMS).map(([value, label]) => ({ value, label })), value: params.algorithm, onChange: (v) => callbacks.onChangeParam("algorithm", v) }));
+  grid.appendChild(createSelectField({ id: "lead-contour", label: "Contorno Melódico", options: Object.entries(CONTOUR_TYPES).map(([value, label]) => ({ value, label })), value: params.contour || "arch", onChange: (v) => callbacks.onChangeParam("contour", v) }));
+  grid.appendChild(createSelectField({ id: "lead-bars", label: "Compassos", options: [1, 2, 4, 8].map((b) => ({ value: String(b), label: `${b} Bar${b > 1 ? "s" : ""}` })), value: String(params.bars), onChange: (v) => callbacks.onChangeParam("bars", Number(v)) }));
 
-  grid.appendChild(
-    createSelectField({
-      id: "lead-style",
-      label: "Estilo Musical",
-      options: Object.values(LEAD_STYLES).map((s) => ({ value: s.id, label: s.name })),
-      value: params.style,
-      onChange: (v) => callbacks.onChangeParam("style", v)
-    })
-  );
-
-  grid.appendChild(
-    createSelectField({
-      id: "lead-algorithm",
-      label: "Algoritmo Melódico",
-      options: Object.entries(LEAD_ALGORITHMS).map(([value, label]) => ({ value, label })),
-      value: params.algorithm,
-      onChange: (v) => callbacks.onChangeParam("algorithm", v)
-    })
-  );
-
-  grid.appendChild(
-    createSelectField({
-      id: "lead-bars",
-      label: "Compassos",
-      options: [1, 2, 4, 8].map((b) => ({ value: String(b), label: `${b} Bar${b > 1 ? "s" : ""}` })),
-      value: String(params.bars),
-      onChange: (v) => callbacks.onChangeParam("bars", Number(v))
-    })
-  );
-
-  grid.appendChild(createSlider({ id: "lead-complexity", label: "Complexidade", value: params.complexity, unit: "%", onChange: (v) => callbacks.onChangeParam("complexity", v) }));
   grid.appendChild(createSlider({ id: "lead-density", label: "Densidade", value: params.density, unit: "%", onChange: (v) => callbacks.onChangeParam("density", v) }));
+  grid.appendChild(createSlider({ id: "lead-avg-dur", label: "Duração Média", value: params.avgDuration ?? 62, unit: "%", onChange: (v) => callbacks.onChangeParam("avgDuration", v) }));
+  grid.appendChild(createSlider({ id: "lead-rests", label: "Quantidade de Pausas", value: params.rests ?? 35, unit: "%", onChange: (v) => callbacks.onChangeParam("rests", v) }));
   grid.appendChild(createSlider({ id: "lead-range", label: "Extensão (Semitons)", min: 7, max: 24, value: params.range, unit: "st", onChange: (v) => callbacks.onChangeParam("range", v) }));
   grid.appendChild(createSlider({ id: "lead-leaps", label: "Saltos Melódicos", value: params.leaps, unit: "%", onChange: (v) => callbacks.onChangeParam("leaps", v) }));
   grid.appendChild(createSlider({ id: "lead-motif-rep", label: "Repetição de Motivos", value: params.motifRepetition, unit: "%", onChange: (v) => callbacks.onChangeParam("motifRepetition", v) }));
   grid.appendChild(createSlider({ id: "lead-variation", label: "Variação", value: params.variation, unit: "%", onChange: (v) => callbacks.onChangeParam("variation", v) }));
+  grid.appendChild(createSlider({ id: "lead-complexity", label: "Complexidade", value: params.complexity, unit: "%", onChange: (v) => callbacks.onChangeParam("complexity", v) }));
 
-  const controlsCard = createCard({
-    title: "Controles do Lead",
-    tag: isLocked ? "TRAVADO" : `${globalConfig.root} · ${globalConfig.bpm} BPM`,
-    children: [grid]
-  });
+  const controlsCard = createCard({ title: "Controles do Lead", tag: isLocked ? "TRAVADO" : `${globalConfig.root} · ${globalConfig.bpm} BPM`, children: [grid] });
 
   const infoRow = document.createElement("div");
   infoRow.className = "gen-info-row";
   if (result) {
     infoRow.innerHTML = `
-      <span class="panel-tag">${result.meta.styleName}</span>
-      <span class="panel-tag">${result.meta.algorithmName}</span>
+      <span class="panel-tag">Score: ${result.meta.score}/100</span>
+      <span class="panel-tag">Dur. média: ${result.meta.avgDuration} beats</span>
       <span class="panel-tag">Faixa: ${result.meta.noteRange}</span>
       <span class="panel-tag">Seed: ${result.meta.seed}</span>
     `;
@@ -209,10 +128,5 @@ export function renderLeadWorkspace(
     children: [result ? infoRow : null, renderLeadPreview(result?.track)]
   });
 
-  const compatCard = renderCompatibilityCard(compatibilityReport);
-
-  container.appendChild(headerCard);
-  container.appendChild(controlsCard);
-  container.appendChild(visCard);
-  container.appendChild(compatCard);
+  container.append(headerCard, controlsCard, visCard, renderCompatibilityCard(compatibilityReport));
 }

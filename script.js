@@ -127,9 +127,9 @@ const personaState = {
 };
 
 const stateMap = {
-  bass: { params: { genre: "dark-techno", algorithm: "hypnotic", bars: 4, groove: 55, syncopation: 40, density: 65, complexity: 45, repetition: 65, variation: 35, octaveMove: 30, noteDuration: 28 }, result: null, locked: false, enabled: true, volume: 0.85, generationId: null },
+  bass: { params: { genre: "dark-techno", algorithm: "hypnotic", kickMode: "independent", bars: 4, sustain: 60, fragmentation: 25, groove: 55, syncopation: 30, density: 55, complexity: 45, repetition: 70, variation: 30, octaveMove: 25 }, result: null, locked: false, enabled: true, volume: 0.85, generationId: null },
   "sub-bass": { params: { mode: "sustained", useBassRef: false, bars: 4, density: 45, variation: 20, octaveMove: 15 }, result: null, locked: false, enabled: true, volume: 0.85, generationId: null },
-  lead: { params: { style: "melodic-techno", algorithm: "motif", bars: 4, complexity: 50, density: 55, range: 14, leaps: 35, motifRepetition: 65, variation: 40 }, result: null, locked: false, enabled: true, volume: 0.78, generationId: null },
+  lead: { params: { style: "melodic-techno", algorithm: "motif", contour: "arch", bars: 4, complexity: 50, density: 50, avgDuration: 62, rests: 35, range: 14, leaps: 30, motifRepetition: 70, variation: 35 }, result: null, locked: false, enabled: true, volume: 0.78, generationId: null },
   pad: { params: { atmosphere: "dark", bars: 4, chordChanges: 4, chordDuration: 85, density: 60, complexity: 50, inversion: 0 }, result: null, locked: false, enabled: true, volume: 0.55, generationId: null },
   pluck: { params: { bars: 4, density: 60, complexity: 45, velocity: 98, repetition: 65, variation: 35, octaveSpan: 2 }, result: null, locked: false, enabled: true, volume: 0.72, generationId: null },
   arp: { params: { direction: "upDown", subdivision: "1/16", bars: 4, octaves: 2, density: 85, complexity: 50, velocity: 96, repetition: 60, variation: 30 }, result: null, locked: false, enabled: true, volume: 0.65, generationId: null },
@@ -156,7 +156,7 @@ const drumGenerators = {
   cymbals: generateCymbals
 };
 
-let activeCategoryId = "mixer";
+let activeCategoryId = "bass";
 let selectedEditId = "bass";
 
 function getProfileForInstrument(instrumentId) {
@@ -221,7 +221,9 @@ function init() {
     const seed = forceRandom ? null : cfg.seed > 0 ? cfg.seed : null;
     const base = { root: cfg.root, scaleId: cfg.scale, octave: cfg.octave, bpm: cfg.bpm, ...slot.params, seed };
 
-    if (id === "bass") slot.result = generateBass(base);
+    if (id === "bass") {
+      slot.result = generateBass({ ...base, kickTrack: drumsResults.kick?.track || null });
+    }
     if (id === "sub-bass") slot.result = generateSubBass({ ...base, referenceBassTrack: slot.params.useBassRef && stateMap.bass.result ? stateMap.bass.result.track : null });
     if (id === "lead") slot.result = generateLead(base);
     if (id === "pad") slot.result = generatePad(base);
@@ -233,7 +235,8 @@ function init() {
     slot.generationId = makeGenId(id);
     if (!selectedEditId) selectedEditId = id;
     if (rerender) {
-      status.setStatus("success", `${id.toUpperCase()} gerado (${slot.result.meta.noteCount} notas · ID ${slot.generationId}).`, "Gerado");
+      const scoreText = slot.result.meta.score ? ` · Score ${slot.result.meta.score}/100` : "";
+      status.setStatus("success", `${id.toUpperCase()} gerado (${slot.result.meta.noteCount} notas${scoreText}).`, "Gerado");
       openTab(id);
     }
     return true;
@@ -293,10 +296,7 @@ function init() {
               onPlayhead: (beat) => {
                 const ph = workspaceArea.querySelector(".pr-playhead");
                 const grid = workspaceArea.querySelector(".pr-grid");
-                if (ph && grid) {
-                  const totalW = grid.clientWidth || 1;
-                  ph.style.left = `${(beat / (cfg.bars * 4)) * totalW}px`;
-                }
+                if (ph && grid) ph.style.left = `${(beat / (cfg.bars * 4)) * (grid.clientWidth || 1)}px`;
               }
             });
             openTab("mixer");
@@ -320,14 +320,12 @@ function init() {
             else if (drumsState[id]) drumsState[id].volume = v;
           },
           onSelectEdit: (id) => { selectedEditId = id; openTab("mixer"); },
-          onNotesEdited: (id) => {
-            status.setStatus("success", `Notas de ${id} atualizadas — o próximo download .mid incluirá suas edições.`, "Editado");
-          },
+          onNotesEdited: (id) => { status.setStatus("success", `Notas de ${id} atualizadas no MIDI.`, "Editado"); },
           onRegenerateUnlocked: () => {
             let count = 0;
             Object.keys(stateMap).forEach((id) => { if (runGenerator(id, true, false)) count++; });
             Object.keys(drumGenerators).forEach((id) => { if (runDrumElement(id)) count++; });
-            status.setStatus("success", `${count} camada(s) desbloqueada(s) regenerada(s). Camadas travadas preservadas.`, "Regeneração inteligente");
+            status.setStatus("success", `${count} camada(s) desbloqueada(s) regenerada(s).`, "Regeneração inteligente");
             openTab("mixer");
           }
         }
@@ -446,7 +444,7 @@ function init() {
     document.getElementById("global-seed")?.addEventListener("input", (e) => musicalState.updateGlobalConfig({ seed: Number(e.target.value) }));
 
     updateSessionReadout(musicalState.getGlobalConfig());
-    openTab("mixer");
+    openTab("bass");
     status.setStatus("idle");
   } catch (err) {
     console.error(err);

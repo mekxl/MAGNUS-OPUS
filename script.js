@@ -6,6 +6,13 @@ import { SCALES } from "./magnus-opus/js/engines/theory/scales.js";
 import { exportSingleTrackMidi } from "./magnus-opus/js/engines/midi/midiExport.js";
 import { checkLayersCompatibility } from "./magnus-opus/js/engines/theory/compatibilityChecker.js";
 
+import {
+  resolvePersonaProfile,
+  applyPersonaToGeneratorParams,
+  loadSavedPersonaPresets,
+  savePersonaPreset
+} from "./magnus-opus/js/engines/theory/personas.js";
+
 import { generateBass } from "./magnus-opus/js/generators/bassGenerator.js";
 import { generateSubBass } from "./magnus-opus/js/generators/subBassGenerator.js";
 import { generateLead } from "./magnus-opus/js/generators/leadGenerator.js";
@@ -32,8 +39,10 @@ import { renderBassWorkspace, renderSubBassWorkspace } from "./magnus-opus/js/co
 import { renderLeadWorkspace } from "./magnus-opus/js/components/leadPanel.js";
 import { renderMelodicWorkspace } from "./magnus-opus/js/components/melodicPanel.js";
 import { renderDrumsWorkspace } from "./magnus-opus/js/components/drumsPanel.js";
+import { renderPersonaWorkspace } from "./magnus-opus/js/components/personaPanel.js";
 
 const CATEGORIES = [
+  { id: "personas", indexLabel: "00", name: "Personas", role: "Identidade", description: "5 produtores virtuais, mistura e biblioteca de gêneros." },
   {
     id: "synth", indexLabel: "01", name: "Synth", role: "Experimental", fileName: "Synth.mid",
     description: "Sequências sintéticas próprias: repetitivas, rítmicas, minimalistas, atmosféricas e experimentais.",
@@ -105,6 +114,13 @@ const CATEGORIES = [
   { id: "drums", indexLabel: "09", name: "Drums", role: "Ritmo", description: "9 geradores independentes de bateria e percussão." }
 ];
 
+const personaState = {
+  weights: { "dark-architect": 100, "hit-architect": 0, "nightmare-machine": 0, "neon-dreamer": 0, "arcade-runner": 0 },
+  intensity: 80,
+  selectedGenre: "dark-techno",
+  perInstrument: {}
+};
+
 const stateMap = {
   bass: { params: { genre: "dark-techno", algorithm: "hypnotic", bars: 4, groove: 55, syncopation: 40, density: 65, complexity: 45, repetition: 65, variation: 35, octaveMove: 30, noteDuration: 28 }, result: null, locked: false },
   "sub-bass": { params: { mode: "sustained", useBassRef: false, bars: 4, density: 45, variation: 20, octaveMove: 15 }, result: null, locked: false },
@@ -130,7 +146,15 @@ const drumGenerators = {
   cymbals: generateCymbals
 };
 
-let activeCategoryId = "drums";
+let activeCategoryId = "personas";
+
+function getProfileForInstrument(instrumentId) {
+  const overrideId = personaState.perInstrument[instrumentId];
+  if (overrideId && overrideId !== "global") {
+    return resolvePersonaProfile({ weights: { [overrideId]: 100 }, intensity: personaState.intensity });
+  }
+  return resolvePersonaProfile({ weights: personaState.weights, intensity: personaState.intensity });
+}
 
 function updateSessionReadout(cfg) {
   const readout = document.getElementById("session-readout");
@@ -145,6 +169,16 @@ function init() {
   const tabList = document.getElementById("tab-list");
   const workspaceArea = document.getElementById("workspace-area");
   let tabsController = null;
+
+  function applyPersonaToAllInstruments() {
+    Object.keys(stateMap).forEach((id) => {
+      const profile = getProfileForInstrument(id);
+      stateMap[id].params = applyPersonaToGeneratorParams(id, stateMap[id].params, profile);
+    });
+    const drumProfile = getProfileForInstrument("drums");
+    Object.assign(drumsParams, applyPersonaToGeneratorParams("drums", drumsParams, drumProfile));
+    status.setStatus("success", "Personalidades aplicadas a todos os geradores!", "Aplicado");
+  }
 
   function runGenerator(id, forceRandom = false) {
     const slot = stateMap[id];
@@ -199,6 +233,55 @@ function init() {
     if (tabsController) tabsController.setActive(category.id);
     const cfg = musicalState.getEffectiveConfig(category.id);
 
+    if (category.id === "personas") {
+      renderPersonaWorkspace(workspaceArea, personaState, loadSavedPersonaPresets(), {
+        onSelectSingle: (id) => {
+          Object.keys(personaState.weights).forEach((k) => { personaState.weights[k] = k === id ? 100 : 0; });
+          applyPersonaToAllInstruments();
+          openTab("personas");
+        },
+        onChangeWeight: (id, val) => {
+          personaState.weights[id] = val;
+        },
+        onChangeIntensity: (val) => {
+          personaState.intensity = val;
+        },
+        onSelectGenre: (genreId) => {
+          personaState.selectedGenre = genreId;
+          drumsParams.genre = genreId;
+          status.setStatus("idle", `Gênero da biblioteca selecionado: ${genreId}.`, "Gênero ativo");
+        },
+        onChangeInstrumentPersona: (instId, val) => {
+          personaState.perInstrument[instId] = val;
+        },
+        onApplyAll: () => {
+          applyPersonaToAllInstruments();
+          openTab("personas");
+        },
+        onSavePreset: () => {
+          const name = window.prompt("Nome da mistura personalizada:", "Minha Persona");
+          if (!name) return;
+          savePersonaPreset(name, personaState.weights, personaState.intensity);
+          status.setStatus("success", `Mistura "${name}" salva no navegador.`, "Salvo");
+          openTab("personas");
+        },
+        onLoadPreset: (pr) => {
+          personaState.weights = { ...pr.weights };
+          personaState.intensity = pr.intensity;
+          applyPersonaToAllInstruments();
+          openTab("personas");
+        },
+        onReset: () => {
+          personaState.weights = { "dark-architect": 100, "hit-architect": 0, "nightmare-machine": 0, "neon-dreamer": 0, "arcade-runner": 0 };
+          personaState.intensity = 80;
+          personaState.perInstrument = {};
+          applyPersonaToAllInstruments();
+          openTab("personas");
+        }
+      });
+      return;
+    }
+
     if (category.id === "drums") {
       renderDrumsWorkspace(workspaceArea, drumsParams, drumsResults, cfg, {
         onChangeParam: (k, v) => { drumsParams[k] = v; },
@@ -215,12 +298,7 @@ function init() {
         onDownloadOne: (id) => {
           const res = drumsResults[id];
           if (!res) return;
-          const info = exportSingleTrackMidi({
-            track: res.track,
-            bpm: cfg.bpm,
-            timeSignature: cfg.timeSignature,
-            fileName: GM_DRUM_MAP[id].fileName
-          });
+          const info = exportSingleTrackMidi({ track: res.track, bpm: cfg.bpm, timeSignature: cfg.timeSignature, fileName: GM_DRUM_MAP[id].fileName });
           status.setStatus("success", `Arquivo ${info.fileName} baixado (${info.byteLength} bytes).`, "MIDI exportado");
         }
       });
@@ -304,7 +382,7 @@ function init() {
     });
 
     updateSessionReadout(musicalState.getGlobalConfig());
-    openTab("drums");
+    openTab("personas");
     status.setStatus("idle");
   } catch (err) {
     console.error(err);

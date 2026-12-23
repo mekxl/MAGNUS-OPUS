@@ -1,8 +1,8 @@
-import { renderWorkspace } from "./js/components/workspaceView.js";
-import { createStatusController } from "./js/components/statusBar.js";
-import { renderTabs } from "./js/components/ui/tabs.js";
-import { musicalState } from "./js/utils/musicalState.js";
-import { SCALES } from "./js/engines/theory/scales.js";
+import { renderWorkspace } from "./components/workspaceView.js";
+import { createStatusController } from "./components/statusBar.js";
+import { renderTabs } from "./components/ui/tabs.js";
+import { musicalState } from "./utils/musicalState.js";
+import { SCALES } from "./engines/theory/scales.js";
 
 const CATEGORIES = [
   {
@@ -11,7 +11,7 @@ const CATEGORIES = [
     name: "Synth",
     role: "Síntese",
     description: "Texturas, frases e linhas sintéticas para camadas principais ou secundárias.",
-    modulePath: "js/generators/synthGenerator.js",
+    modulePath: "generators/synthGenerator.js",
     visualizerTitle: "Piano Roll — Synth",
     rows: ["C4", "B3", "A3", "G3", "F3", "E3", "D3", "C3"],
     controls: [
@@ -26,7 +26,7 @@ const CATEGORIES = [
     name: "Lead",
     role: "Melodia",
     description: "Melodias principais com foco em memorabilidade e variação rítmica.",
-    modulePath: "js/generators/leadGenerator.js",
+    modulePath: "generators/leadGenerator.js",
     visualizerTitle: "Piano Roll — Lead",
     rows: ["C5", "B4", "A4", "G4", "F4", "E4", "D4", "C4"],
     controls: [
@@ -41,7 +41,7 @@ const CATEGORIES = [
     name: "Pad",
     role: "Atmosfera",
     description: "Camadas harmônicas sustentadas para preenchimento e clima da faixa.",
-    modulePath: "js/generators/padGenerator.js",
+    modulePath: "generators/padGenerator.js",
     visualizerTitle: "Piano Roll — Pad",
     rows: ["E4", "D4", "C4", "B3", "A3", "G3", "F3", "E3"],
     controls: [
@@ -56,7 +56,7 @@ const CATEGORIES = [
     name: "Pluck",
     role: "Percussivo",
     description: "Notas curtas e rítmicas ideais para groove e movimento contínuo.",
-    modulePath: "js/generators/pluckGenerator.js",
+    modulePath: "generators/pluckGenerator.js",
     visualizerTitle: "Piano Roll — Pluck",
     rows: ["C5", "A4", "G4", "E4", "D4", "C4", "A3", "G3"],
     controls: [
@@ -71,7 +71,7 @@ const CATEGORIES = [
     name: "Arp",
     role: "Arpejo",
     description: "Sequências arpejadas baseadas na escala e progressão global.",
-    modulePath: "js/generators/arpGenerator.js",
+    modulePath: "generators/arpGenerator.js",
     visualizerTitle: "Piano Roll — Arp",
     rows: ["C5", "B4", "A4", "G4", "E4", "C4", "A3", "E3"],
     controls: [
@@ -86,7 +86,7 @@ const CATEGORIES = [
     name: "Chord / Stab",
     role: "Harmonia",
     description: "Progressões de acordes e stabs curtos para impacto em pista.",
-    modulePath: "js/generators/chordGenerator.js",
+    modulePath: "generators/chordGenerator.js",
     visualizerTitle: "Piano Roll — Chord / Stab",
     rows: ["C4", "B3", "A3", "G3", "F3", "E3", "D3", "C3"],
     controls: [
@@ -101,7 +101,7 @@ const CATEGORIES = [
     name: "Bass",
     role: "Graves",
     description: "Linhas de baixo com peso, groove e encaixe harmônico.",
-    modulePath: "js/generators/bassGenerator.js",
+    modulePath: "generators/bassGenerator.js",
     visualizerTitle: "Piano Roll — Bass",
     rows: ["C3", "B2", "A2", "G2", "F2", "E2", "D2", "C2"],
     controls: [
@@ -116,7 +116,7 @@ const CATEGORIES = [
     name: "Sub Bass",
     role: "Subgraves",
     description: "Fundação grave limpa e estável para sustentar o drop.",
-    modulePath: "js/generators/subBassGenerator.js",
+    modulePath: "generators/subBassGenerator.js",
     visualizerTitle: "Piano Roll — Sub Bass",
     rows: ["G2", "F2", "E2", "D2", "C2", "B1", "A1", "G1"],
     controls: [
@@ -130,7 +130,7 @@ const CATEGORIES = [
     name: "Drums",
     role: "Ritmo",
     description: "Padrões rítmicos de bateria para canais separados no FL Studio.",
-    modulePath: "js/generators/drumsGenerator.js",
+    modulePath: "generators/drumsGenerator.js",
     visualizerTitle: "Step Sequencer — Drums",
     rows: ["Kick", "Snare", "Clap", "OH Hat", "CH Hat", "Perc"],
     controls: [

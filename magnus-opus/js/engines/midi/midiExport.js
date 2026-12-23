@@ -2,8 +2,9 @@
  * MAGNUS OPUS — Motor Central de Exportação MIDI (SMF nativo, sem bibliotecas externas)
  * Compatível diretamente com qualquer navegador moderno (Uint8Array + Blob).
  *
- * Não contém lógica de geração musical: apenas recebe dados padronizados
- * (noteData.js) e os converte em bytes MIDI (.mid) válidos para o FL Studio.
+ * Atualização Sessão 4.2:
+ * - Suporte opcional a `includeTempo` e `includeTimeSignature` para gerar
+ *   arquivos MIDI com andamento embutido ou dependentes do andamento da DAW.
  */
 
 import { DEFAULT_PPQ, createMidiDocument, createTrackData } from "./noteData.js";
@@ -52,27 +53,35 @@ function parseTimeSignatureBytes(timeSignature = "4/4") {
   return [numerator & 0xff, dd & 0xff, 24, 8];
 }
 
-function buildMetaTrack(bpm, timeSignature) {
+function buildMetaTrack(
+  bpm,
+  timeSignature,
+  { includeTempo = true, includeTimeSignature = true } = {}
+) {
   const events = [];
 
-  // Meta Event: Set Tempo (FF 51 03 tt tt tt)
-  const microsecondsPerQuarter = Math.round(60_000_000 / bpm);
-  events.push({
-    tick: 0,
-    bytes: [
-      0xff, 0x51, 0x03,
-      (microsecondsPerQuarter >>> 16) & 0xff,
-      (microsecondsPerQuarter >>> 8) & 0xff,
-      microsecondsPerQuarter & 0xff
-    ]
-  });
+  if (includeTempo) {
+    // Meta Event: Set Tempo (FF 51 03 tt tt tt)
+    const microsecondsPerQuarter = Math.round(60_000_000 / bpm);
+    events.push({
+      tick: 0,
+      bytes: [
+        0xff, 0x51, 0x03,
+        (microsecondsPerQuarter >>> 16) & 0xff,
+        (microsecondsPerQuarter >>> 8) & 0xff,
+        microsecondsPerQuarter & 0xff
+      ]
+    });
+  }
 
-  // Meta Event: Time Signature (FF 58 04 nn dd cc bb)
-  const tsBytes = parseTimeSignatureBytes(timeSignature);
-  events.push({
-    tick: 0,
-    bytes: [0xff, 0x58, 0x04, ...tsBytes]
-  });
+  if (includeTimeSignature) {
+    // Meta Event: Time Signature (FF 58 04 nn dd cc bb)
+    const tsBytes = parseTimeSignatureBytes(timeSignature);
+    events.push({
+      tick: 0,
+      bytes: [0xff, 0x58, 0x04, ...tsBytes]
+    });
+  }
 
   return serializeTrackEvents(events);
 }
@@ -146,22 +155,36 @@ function serializeTrackEvents(events) {
  * Gera os bytes (Uint8Array) de um arquivo MIDI (.mid) válido a partir de um MidiDocument.
  *
  * @param {object} documentInput - Objeto no formato criado por createMidiDocument().
+ * @param {object} [options]
+ * @param {boolean} [options.includeTempo=true] - Inclui meta-evento de BPM no arquivo.
+ * @param {boolean} [options.includeTimeSignature=true] - Inclui meta-evento de compasso no arquivo.
  * @returns {Uint8Array}
  */
-export function buildMidiBytes(documentInput) {
+export function buildMidiBytes(
+  documentInput,
+  { includeTempo = true, includeTimeSignature = true } = {}
+) {
   const doc = createMidiDocument(documentInput);
 
-  // Sempre usamos Formato 1 (SMF Type 1) com uma faixa de meta (BPM/compasso)
-  // seguida pelas faixas individuais de cada instrumento.
   const format = 1;
-  const trackChunks = [
-    buildMetaTrack(doc.bpm, doc.timeSignature),
-    ...doc.tracks.map((track) => buildInstrumentTrack(track, doc.ppq))
-  ];
+  const trackChunks = [];
+
+  if (includeTempo || includeTimeSignature) {
+    trackChunks.push(
+      buildMetaTrack(doc.bpm, doc.timeSignature, {
+        includeTempo,
+        includeTimeSignature
+      })
+    );
+  }
+
+  for (const track of doc.tracks) {
+    trackChunks.push(buildInstrumentTrack(track, doc.ppq));
+  }
 
   const header = [
     0x4d, 0x54, 0x68, 0x64, // "MThd"
-    ...uint32ToBytes(6),     // Tamanho do header = 6 bytes
+    ...uint32ToBytes(6),
     ...uint16ToBytes(format),
     ...uint16ToBytes(trackChunks.length),
     ...uint16ToBytes(doc.ppq)
@@ -185,8 +208,8 @@ export function buildMidiBytes(documentInput) {
 /**
  * Cria um Blob MIDI (`audio/midi`) pronto para download ou envio.
  */
-export function buildMidiBlob(documentInput) {
-  const bytes = buildMidiBytes(documentInput);
+export function buildMidiBlob(documentInput, options = {}) {
+  const bytes = buildMidiBytes(documentInput, options);
   return new Blob([bytes], { type: "audio/midi" });
 }
 
@@ -207,8 +230,12 @@ export function sanitizeFileName(rawName = "magnus-opus-track") {
 /**
  * Dispara o download de um arquivo .mid diretamente no navegador.
  */
-export function downloadMidiFile(documentInput, fileName = "magnus-opus-track.mid") {
-  const blob = buildMidiBlob(documentInput);
+export function downloadMidiFile(
+  documentInput,
+  fileName = "magnus-opus-track.mid",
+  options = {}
+) {
+  const blob = buildMidiBlob(documentInput, options);
   const safeName = sanitizeFileName(fileName);
   const url = URL.createObjectURL(blob);
 
@@ -219,7 +246,6 @@ export function downloadMidiFile(documentInput, fileName = "magnus-opus-track.mi
   link.click();
   document.body.removeChild(link);
 
-  // Libera memória após o navegador iniciar o download
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   return { fileName: safeName, byteLength: blob.size };
 }
@@ -232,7 +258,9 @@ export function exportSingleTrackMidi({
   bpm = 128,
   timeSignature = "4/4",
   ppq = DEFAULT_PPQ,
-  fileName = null
+  fileName = null,
+  includeTempo = true,
+  includeTimeSignature = true
 }) {
   const normalizedTrack = createTrackData(track);
   const doc = createMidiDocument({
@@ -241,5 +269,8 @@ export function exportSingleTrackMidi({
     ppq,
     tracks: [normalizedTrack]
   });
-  return downloadMidiFile(doc, fileName || normalizedTrack.name);
+  return downloadMidiFile(doc, fileName || normalizedTrack.name, {
+    includeTempo,
+    includeTimeSignature
+  });
 }

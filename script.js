@@ -145,6 +145,7 @@ let activeCategoryId = "synth";
 
 function updateSessionReadout(cfg) {
   const readout = document.getElementById("session-readout");
+  if (!readout) return;
   const scaleName = SCALES[cfg.scale]?.name || cfg.scale;
   const seedInfo = cfg.seed > 0 ? ` · Seed ${cfg.seed}` : "";
   readout.textContent = `${cfg.bpm} BPM · ${cfg.timeSignature} · ${cfg.root} ${scaleName} · ${cfg.bars} Bars · ${cfg.complexity}%${seedInfo}`;
@@ -156,104 +157,101 @@ function init() {
   const workspaceArea = document.getElementById("workspace-area");
   let tabsController = null;
 
-  function openTab(categoryId) {
-    const category = CATEGORIES.find((item) => item.id === categoryId) || CATEGORIES[0];
-    activeCategoryId = category.id;
+  try {
+    function openTab(categoryId) {
+      const category = CATEGORIES.find((item) => item.id === categoryId) || CATEGORIES[0];
+      activeCategoryId = category.id;
 
-    if (tabsController) {
-      tabsController.setActive(category.id);
+      if (tabsController) {
+        tabsController.setActive(category.id);
+      }
+
+      const effectiveConfig = musicalState.getEffectiveConfig(category.id);
+      renderWorkspace(workspaceArea, category, effectiveConfig, {
+        onGenerate: (cat) => {
+          const cfg = musicalState.getEffectiveConfig(cat.id);
+          const activeScale = musicalState.getActiveScale(cat.id);
+          status.setStatus(
+            "loading",
+            `Configuração lida para ${cat.name}: ${cfg.root} ${activeScale.scaleName} (${activeScale.noteNames.join(", ")}) a ${cfg.bpm} BPM.`,
+            "Aguardando gerador"
+          );
+        },
+        onExport: (cat) => {
+          status.setStatus(
+            "error",
+            `Exportação MIDI de ${cat.name} indisponível nesta sessão.`,
+            "MIDI pendente"
+          );
+        },
+        onTransport: (actionId, cat) => {
+          status.setStatus(
+            "loading",
+            `Controle "${actionId.toUpperCase()}" de ${cat.name} aguardando conexão com o áudio.`,
+            "Áudio pendente"
+          );
+        }
+      });
     }
 
-    const effectiveConfig = musicalState.getEffectiveConfig(category.id);
-    renderWorkspace(workspaceArea, category, effectiveConfig, {
-      onGenerate: (cat) => {
-        const cfg = musicalState.getEffectiveConfig(cat.id);
-        const activeScale = musicalState.getActiveScale(cat.id);
-        status.setStatus(
-          "loading",
-          `Configuração lida para ${cat.name}: ${cfg.root} ${activeScale.scaleName} (${activeScale.noteNames.join(", ")}) a ${cfg.bpm} BPM. O gerador individual será conectado nas próximas sessões.`,
-          "Aguardando gerador"
-        );
-      },
-      onExport: (cat) => {
-        status.setStatus(
-          "error",
-          `Exportação MIDI de ${cat.name} indisponível nesta sessão. O exportador .mid será conectado após os motores musicais.`,
-          "MIDI pendente"
-        );
-      },
-      onTransport: (actionId, cat) => {
-        status.setStatus(
-          "loading",
-          `Controle "${actionId.toUpperCase()}" de ${cat.name} pronto na interface, aguardando conexão com a Web Audio API.`,
-          "Áudio pendente"
-        );
-      }
+    tabsController = renderTabs(tabList, CATEGORIES, activeCategoryId, openTab);
+
+    musicalState.subscribe((cfg) => {
+      updateSessionReadout(cfg);
+      openTab(activeCategoryId);
     });
+
+    const bpmEl = document.getElementById("global-bpm");
+    if (bpmEl) bpmEl.addEventListener("input", (e) => musicalState.updateGlobalConfig({ bpm: Number(e.target.value) }));
+
+    const tsEl = document.getElementById("global-time-signature");
+    if (tsEl) tsEl.addEventListener("change", (e) => musicalState.updateGlobalConfig({ timeSignature: e.target.value }));
+
+    const rootEl = document.getElementById("global-root");
+    if (rootEl) rootEl.addEventListener("change", (e) => musicalState.updateGlobalConfig({ root: e.target.value }));
+
+    const scaleEl = document.getElementById("global-scale");
+    if (scaleEl) scaleEl.addEventListener("change", (e) => musicalState.updateGlobalConfig({ scale: e.target.value }));
+
+    const barsEl = document.getElementById("global-bars");
+    if (barsEl) barsEl.addEventListener("change", (e) => musicalState.updateGlobalConfig({ bars: Number(e.target.value) }));
+
+    const octEl = document.getElementById("global-octave");
+    if (octEl) octEl.addEventListener("change", (e) => musicalState.updateGlobalConfig({ octave: Number(e.target.value) }));
+
+    const complexityInput = document.getElementById("global-complexity");
+    const complexityValue = document.getElementById("global-complexity-value");
+    if (complexityInput && complexityValue) {
+      complexityInput.addEventListener("input", (e) => {
+        const val = Number(e.target.value);
+        complexityValue.textContent = `${val}%`;
+        musicalState.updateGlobalConfig({ complexity: val });
+      });
+    }
+
+    const seedEl = document.getElementById("global-seed");
+    if (seedEl) seedEl.addEventListener("input", (e) => musicalState.updateGlobalConfig({ seed: Number(e.target.value) }));
+
+    document.querySelectorAll("[data-test-state]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.testState;
+        if (target === "loading") {
+          status.setStatus("loading", "Teste visual: estado de carregamento ativo.", "Carregando...");
+        } else if (target === "success") {
+          status.setStatus("success", "Teste visual: operação concluída com sucesso.", "Sucesso");
+        } else if (target === "error") {
+          status.setStatus("error", "Teste visual: exemplo de alerta de erro.", "Erro");
+        }
+      });
+    });
+
+    updateSessionReadout(musicalState.getGlobalConfig());
+    openTab("synth");
+    status.setStatus("idle");
+  } catch (err) {
+    console.error(err);
+    status.setStatus("error", `Erro ao inicializar interface: ${err.message}`, "Erro");
   }
-
-  tabsController = renderTabs(tabList, CATEGORIES, activeCategoryId, openTab);
-
-  // Atualiza a interface sempre que o estado global mudar
-  musicalState.subscribe((cfg) => {
-    updateSessionReadout(cfg);
-    openTab(activeCategoryId);
-  });
-
-  // Conecta todos os controles globais ao musicalState
-  document.getElementById("global-bpm").addEventListener("input", (e) => {
-    musicalState.updateGlobalConfig({ bpm: Number(e.target.value) });
-  });
-
-  document.getElementById("global-time-signature").addEventListener("change", (e) => {
-    musicalState.updateGlobalConfig({ timeSignature: e.target.value });
-  });
-
-  document.getElementById("global-root").addEventListener("change", (e) => {
-    musicalState.updateGlobalConfig({ root: e.target.value });
-  });
-
-  document.getElementById("global-scale").addEventListener("change", (e) => {
-    musicalState.updateGlobalConfig({ scale: e.target.value });
-  });
-
-  document.getElementById("global-bars").addEventListener("change", (e) => {
-    musicalState.updateGlobalConfig({ bars: Number(e.target.value) });
-  });
-
-  document.getElementById("global-octave").addEventListener("change", (e) => {
-    musicalState.updateGlobalConfig({ octave: Number(e.target.value) });
-  });
-
-  const complexityInput = document.getElementById("global-complexity");
-  const complexityValue = document.getElementById("global-complexity-value");
-  complexityInput.addEventListener("input", (e) => {
-    const val = Number(e.target.value);
-    complexityValue.textContent = `${val}%`;
-    musicalState.updateGlobalConfig({ complexity: val });
-  });
-
-  document.getElementById("global-seed").addEventListener("input", (e) => {
-    musicalState.updateGlobalConfig({ seed: Number(e.target.value) });
-  });
-
-  // Botões de teste visual dos estados no rodapé
-  document.querySelectorAll("[data-test-state]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const target = btn.dataset.testState;
-      if (target === "loading") {
-        status.setStatus("loading", "Teste visual: estado de carregamento ativo.", "Carregando...");
-      } else if (target === "success") {
-        status.setStatus("success", "Teste visual: operação concluída com sucesso.", "Sucesso");
-      } else if (target === "error") {
-        status.setStatus("error", "Teste visual: exemplo de alerta de erro.", "Erro");
-      }
-    });
-  });
-
-  updateSessionReadout(musicalState.getGlobalConfig());
-  openTab("synth");
-  status.setStatus("idle");
 }
 
 document.addEventListener("DOMContentLoaded", init);

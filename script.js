@@ -1,15 +1,8 @@
 import { renderWorkspace } from "./js/components/workspaceView.js";
 import { createStatusController } from "./js/components/statusBar.js";
 import { renderTabs } from "./js/components/ui/tabs.js";
-
-const SCALE_LABELS = {
-  minor: "Menor Natural",
-  "harmonic-minor": "Menor Harmônica",
-  phrygian: "Frígio",
-  dorian: "Dórico",
-  major: "Maior",
-  "pentatonic-minor": "Pentatônica Menor"
-};
+import { musicalState } from "./js/utils/musicalState.js";
+import { SCALES } from "./js/engines/theory/scales.js";
 
 const CATEGORIES = [
   {
@@ -148,42 +141,38 @@ const CATEGORIES = [
   }
 ];
 
-const globalState = {
-  bpm: 128,
-  root: "A",
-  scale: "minor",
-  bars: 4,
-  octave: 3,
-  activeCategoryId: "synth"
-};
+let activeCategoryId = "synth";
 
-function updateSessionReadout() {
+function updateSessionReadout(cfg) {
   const readout = document.getElementById("session-readout");
-  const scaleName = SCALE_LABELS[globalState.scale] || globalState.scale;
-  readout.textContent = `${globalState.bpm} BPM · ${globalState.root} ${scaleName} · ${globalState.bars} Bars`;
+  const scaleName = SCALES[cfg.scale]?.name || cfg.scale;
+  const seedInfo = cfg.seed > 0 ? ` · Seed ${cfg.seed}` : "";
+  readout.textContent = `${cfg.bpm} BPM · ${cfg.timeSignature} · ${cfg.root} ${scaleName} · ${cfg.bars} Bars · ${cfg.complexity}%${seedInfo}`;
 }
 
 function init() {
   const status = createStatusController();
   const tabList = document.getElementById("tab-list");
   const workspaceArea = document.getElementById("workspace-area");
-
   let tabsController = null;
 
   function openTab(categoryId) {
     const category = CATEGORIES.find((item) => item.id === categoryId) || CATEGORIES[0];
-    globalState.activeCategoryId = category.id;
+    activeCategoryId = category.id;
 
     if (tabsController) {
       tabsController.setActive(category.id);
     }
 
-    renderWorkspace(workspaceArea, category, globalState, {
+    const effectiveConfig = musicalState.getEffectiveConfig(category.id);
+    renderWorkspace(workspaceArea, category, effectiveConfig, {
       onGenerate: (cat) => {
+        const cfg = musicalState.getEffectiveConfig(cat.id);
+        const activeScale = musicalState.getActiveScale(cat.id);
         status.setStatus(
           "loading",
-          `O motor de geração de ${cat.name} ainda não foi implementado (previsto para as próximas sessões). Nenhum dado falso foi gerado.`,
-          "Aguardando motor"
+          `Configuração lida para ${cat.name}: ${cfg.root} ${activeScale.scaleName} (${activeScale.noteNames.join(", ")}) a ${cfg.bpm} BPM. O gerador individual será conectado nas próximas sessões.`,
+          "Aguardando gerador"
         );
       },
       onExport: (cat) => {
@@ -203,33 +192,49 @@ function init() {
     });
   }
 
-  tabsController = renderTabs(tabList, CATEGORIES, globalState.activeCategoryId, openTab);
+  tabsController = renderTabs(tabList, CATEGORIES, activeCategoryId, openTab);
 
-  // Conecta painel de configurações globais ao estado real
+  // Atualiza a interface sempre que o estado global mudar
+  musicalState.subscribe((cfg) => {
+    updateSessionReadout(cfg);
+    openTab(activeCategoryId);
+  });
+
+  // Conecta todos os controles globais ao musicalState
   document.getElementById("global-bpm").addEventListener("input", (e) => {
-    globalState.bpm = Number(e.target.value) || 128;
-    updateSessionReadout();
-    openTab(globalState.activeCategoryId);
+    musicalState.updateGlobalConfig({ bpm: Number(e.target.value) });
+  });
+
+  document.getElementById("global-time-signature").addEventListener("change", (e) => {
+    musicalState.updateGlobalConfig({ timeSignature: e.target.value });
   });
 
   document.getElementById("global-root").addEventListener("change", (e) => {
-    globalState.root = e.target.value;
-    updateSessionReadout();
-    openTab(globalState.activeCategoryId);
+    musicalState.updateGlobalConfig({ root: e.target.value });
   });
 
   document.getElementById("global-scale").addEventListener("change", (e) => {
-    globalState.scale = e.target.value;
-    updateSessionReadout();
+    musicalState.updateGlobalConfig({ scale: e.target.value });
   });
 
   document.getElementById("global-bars").addEventListener("change", (e) => {
-    globalState.bars = Number(e.target.value) || 4;
-    updateSessionReadout();
+    musicalState.updateGlobalConfig({ bars: Number(e.target.value) });
   });
 
   document.getElementById("global-octave").addEventListener("change", (e) => {
-    globalState.octave = Number(e.target.value) || 3;
+    musicalState.updateGlobalConfig({ octave: Number(e.target.value) });
+  });
+
+  const complexityInput = document.getElementById("global-complexity");
+  const complexityValue = document.getElementById("global-complexity-value");
+  complexityInput.addEventListener("input", (e) => {
+    const val = Number(e.target.value);
+    complexityValue.textContent = `${val}%`;
+    musicalState.updateGlobalConfig({ complexity: val });
+  });
+
+  document.getElementById("global-seed").addEventListener("input", (e) => {
+    musicalState.updateGlobalConfig({ seed: Number(e.target.value) });
   });
 
   // Botões de teste visual dos estados no rodapé
@@ -246,7 +251,7 @@ function init() {
     });
   });
 
-  updateSessionReadout();
+  updateSessionReadout(musicalState.getGlobalConfig());
   openTab("synth");
   status.setStatus("idle");
 }

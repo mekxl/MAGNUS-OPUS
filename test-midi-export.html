@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MAGNUS OPUS — Teste do Motor de Exportação MIDI</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .test-shell {
+      max-width: 860px;
+      margin: 28px auto;
+      padding: 0 20px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .test-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .test-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: #0e1118;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 0.88rem;
+    }
+    .test-item.pass { border-left: 3px solid #2dd483; }
+    .test-item.fail { border-left: 3px solid #f25f5c; }
+    .test-badge {
+      font-family: ui-monospace, monospace;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+    .test-badge.pass { color: #2dd483; background: rgba(45, 212, 131, 0.14); }
+    .test-badge.fail { color: #f25f5c; background: rgba(242, 95, 92, 0.14); }
+    .back-link {
+      color: #86a0ff;
+      text-decoration: none;
+      font-size: 0.85rem;
+    }
+    .back-link:hover { text-decoration: underline; }
+    .download-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+  <main class="test-shell">
+    <header class="panel">
+      <div class="panel-header">
+        <h2>MAGNUS OPUS · Sessão 4.1</h2>
+        <span class="panel-tag" id="summary-tag">Executando...</span>
+      </div>
+      <h1 style="font-size: 1.4rem; margin-bottom: 6px;">Testes do Motor de Exportação MIDI</h1>
+      <p style="color: #98a2b8; font-size: 0.9rem; margin-bottom: 10px;">
+        Validação do codificador binário nativo <code>js/engines/midi/midiExport.js</code> e da estrutura <code>noteData.js</code>.
+      </p>
+      <a class="back-link" href="index.html">← Voltar para a interface principal</a>
+    </header>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h3>Resultados dos Testes</h3>
+        <span class="panel-tag">SMF TYPE 1</span>
+      </div>
+      <div class="test-list" id="test-list"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h3>Teste Real no FL Studio</h3>
+        <span class="panel-tag">DOWNLOAD .MID</span>
+      </div>
+      <p style="color: #98a2b8; font-size: 0.88rem; margin-bottom: 14px;">
+        Clique abaixo para baixar um arquivo <code>.mid</code> real (128 BPM, 4/4, progressão curta em A Menor) e arraste para o FL Studio para confirmar a importação.
+      </p>
+      <div class="download-row">
+        <button type="button" class="btn btn-primary" id="download-sample-btn">Baixar MIDI de Teste (.mid)</button>
+        <span id="download-status" style="font-size: 0.84rem; color: #98a2b8;"></span>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { runMidiExportTests } from "./js/engines/midi/midiExport.test.js";
+    import { exportSingleTrackMidi } from "./js/engines/midi/midiExport.js";
+
+    const listEl = document.getElementById("test-list");
+    const summaryTag = document.getElementById("summary-tag");
+    const results = runMidiExportTests();
+    const passedCount = results.filter((r) => r.passed).length;
+
+    summaryTag.textContent = `${passedCount}/${results.length} PASS`;
+    if (passedCount === results.length) {
+      summaryTag.style.color = "#2dd483";
+      summaryTag.style.borderColor = "rgba(45, 212, 131, 0.45)";
+      summaryTag.style.background = "rgba(45, 212, 131, 0.12)";
+    } else {
+      summaryTag.style.color = "#f25f5c";
+      summaryTag.style.borderColor = "rgba(242, 95, 92, 0.45)";
+      summaryTag.style.background = "rgba(242, 95, 92, 0.12)";
+    }
+
+    results.forEach((result) => {
+      const row = document.createElement("div");
+      row.className = `test-item ${result.passed ? "pass" : "fail"}`;
+
+      const text = document.createElement("div");
+      text.textContent = result.passed
+        ? result.name
+        : `${result.name} — ${result.detail}`;
+
+      const badge = document.createElement("span");
+      badge.className = `test-badge ${result.passed ? "pass" : "fail"}`;
+      badge.textContent = result.passed ? "PASS" : "FAIL";
+
+      row.appendChild(text);
+      row.appendChild(badge);
+      listEl.appendChild(row);
+    });
+
+    document.getElementById("download-sample-btn").addEventListener("click", () => {
+      const statusEl = document.getElementById("download-status");
+      const info = exportSingleTrackMidi({
+        bpm: 128,
+        timeSignature: "4/4",
+        fileName: "magnus-opus-teste-128bpm.mid",
+        track: {
+          name: "MAGNUS OPUS Teste",
+          channel: 0,
+          notes: [
+            // Acorde Am
+            { midi: "A3", startBeat: 0, durationBeats: 4, velocity: 96 },
+            { midi: "C4", startBeat: 0, durationBeats: 4, velocity: 92 },
+            { midi: "E4", startBeat: 0, durationBeats: 4, velocity: 92 },
+            // Acorde F
+            { midi: "F3", startBeat: 4, durationBeats: 4, velocity: 96 },
+            { midi: "A3", startBeat: 4, durationBeats: 4, velocity: 92 },
+            { midi: "C4", startBeat: 4, durationBeats: 4, velocity: 92 }
+          ]
+        }
+      });
+      statusEl.textContent = `Arquivo baixado: ${info.fileName} (${info.byteLength} bytes)`;
+    });
+
+    console.table(results);
+  </script>
+</body>
+</html>

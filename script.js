@@ -3,145 +3,51 @@ import { createStatusController } from "./magnus-opus/js/components/statusBar.js
 import { renderTabs } from "./magnus-opus/js/components/ui/tabs.js";
 import { musicalState } from "./magnus-opus/js/utils/musicalState.js";
 import { SCALES } from "./magnus-opus/js/engines/theory/scales.js";
+import { generateBass } from "./magnus-opus/js/generators/bassGenerator.js";
+import { generateSubBass } from "./magnus-opus/js/generators/subBassGenerator.js";
+import { exportSingleTrackMidi } from "./magnus-opus/js/engines/midi/midiExport.js";
+import { renderBassWorkspace, renderSubBassWorkspace } from "./magnus-opus/js/components/bassPanel.js";
 
 const CATEGORIES = [
-  {
-    id: "synth",
-    indexLabel: "01",
-    name: "Synth",
-    role: "Síntese",
-    description: "Texturas, frases e linhas sintéticas para camadas principais ou secundárias.",
-    modulePath: "magnus-opus/js/generators/synthGenerator.js",
-    visualizerTitle: "Piano Roll — Synth",
-    rows: ["C4", "B3", "A3", "G3", "F3", "E3", "D3", "C3"],
-    controls: [
-      { id: "density", label: "Densidade", type: "range", min: 10, max: 100, default: 55, unit: "%" },
-      { id: "character", label: "Caráter", type: "select", options: ["Neutro", "Dark", "Hipnótico", "Agressivo"], default: "Dark" },
-      { id: "syncopation", label: "Síncope", type: "range", min: 0, max: 100, default: 35, unit: "%" }
-    ]
-  },
-  {
-    id: "lead",
-    indexLabel: "02",
-    name: "Lead",
-    role: "Melodia",
-    description: "Melodias principais com foco em memorabilidade e variação rítmica.",
-    modulePath: "magnus-opus/js/generators/leadGenerator.js",
-    visualizerTitle: "Piano Roll — Lead",
-    rows: ["C5", "B4", "A4", "G4", "F4", "E4", "D4", "C4"],
-    controls: [
-      { id: "density", label: "Densidade", type: "range", min: 10, max: 100, default: 60, unit: "%" },
-      { id: "leap", label: "Saltos Melódicos", type: "range", min: 0, max: 100, default: 30, unit: "%" },
-      { id: "style", label: "Perfil", type: "select", options: ["Energético", "Emocional", "Catchy", "Dark"], default: "Dark" }
-    ]
-  },
-  {
-    id: "pad",
-    indexLabel: "03",
-    name: "Pad",
-    role: "Atmosfera",
-    description: "Camadas harmônicas sustentadas para preenchimento e clima da faixa.",
-    modulePath: "magnus-opus/js/generators/padGenerator.js",
-    visualizerTitle: "Piano Roll — Pad",
-    rows: ["E4", "D4", "C4", "B3", "A3", "G3", "F3", "E3"],
-    controls: [
-      { id: "voices", label: "Vozes por Acorde", type: "select", options: ["3 notas", "4 notas", "5 notas"], default: "4 notas" },
-      { id: "tension", label: "Tensão Harmônica", type: "range", min: 0, max: 100, default: 40, unit: "%" },
-      { id: "sustain", label: "Sustentação", type: "select", options: ["1 Bar", "2 Bars", "4 Bars"], default: "2 Bars" }
-    ]
-  },
-  {
-    id: "pluck",
-    indexLabel: "04",
-    name: "Pluck",
-    role: "Percussivo",
-    description: "Notas curtas e rítmicas ideais para groove e movimento contínuo.",
-    modulePath: "magnus-opus/js/generators/pluckGenerator.js",
-    visualizerTitle: "Piano Roll — Pluck",
-    rows: ["C5", "A4", "G4", "E4", "D4", "C4", "A3", "G3"],
-    controls: [
-      { id: "density", label: "Densidade", type: "range", min: 15, max: 100, default: 65, unit: "%" },
-      { id: "gate", label: "Comprimento (Gate)", type: "range", min: 10, max: 80, default: 25, unit: "%" },
-      { id: "swing", label: "Swing", type: "range", min: 0, max: 50, default: 10, unit: "%" }
-    ]
-  },
-  {
-    id: "arp",
-    indexLabel: "05",
-    name: "Arp",
-    role: "Arpejo",
-    description: "Sequências arpejadas baseadas na escala e progressão global.",
-    modulePath: "magnus-opus/js/generators/arpGenerator.js",
-    visualizerTitle: "Piano Roll — Arp",
-    rows: ["C5", "B4", "A4", "G4", "E4", "C4", "A3", "E3"],
-    controls: [
-      { id: "mode", label: "Direção", type: "select", options: ["Up", "Down", "Up/Down", "Random"], default: "Up/Down" },
-      { id: "rate", label: "Subdivisão", type: "select", options: ["1/8", "1/16", "1/16T"], default: "1/16" },
-      { id: "range", label: "Extensão", type: "select", options: ["1 Oitava", "2 Oitavas"], default: "2 Oitavas" }
-    ]
-  },
-  {
-    id: "chord-stab",
-    indexLabel: "06",
-    name: "Chord / Stab",
-    role: "Harmonia",
-    description: "Progressões de acordes e stabs curtos para impacto em pista.",
-    modulePath: "magnus-opus/js/generators/chordGenerator.js",
-    visualizerTitle: "Piano Roll — Chord / Stab",
-    rows: ["C4", "B3", "A3", "G3", "F3", "E3", "D3", "C3"],
-    controls: [
-      { id: "format", label: "Formato", type: "select", options: ["Acordes Longos", "Stabs Rítmicos"], default: "Stabs Rítmicos" },
-      { id: "voicing", label: "Voicing", type: "select", options: ["Fechado", "Aberto", "Inversão"], default: "Aberto" },
-      { id: "tension", label: "Tensão", type: "range", min: 0, max: 100, default: 50, unit: "%" }
-    ]
-  },
-  {
-    id: "bass",
-    indexLabel: "07",
-    name: "Bass",
-    role: "Graves",
-    description: "Linhas de baixo com peso, groove e encaixe harmônico.",
-    modulePath: "magnus-opus/js/generators/bassGenerator.js",
-    visualizerTitle: "Piano Roll — Bass",
-    rows: ["C3", "B2", "A2", "G2", "F2", "E2", "D2", "C2"],
-    controls: [
-      { id: "style", label: "Estilo de Baixo", type: "select", options: ["Fundamental", "Fundamental + 5ª", "Rolling Bass", "Offbeat"], default: "Rolling Bass" },
-      { id: "density", label: "Densidade", type: "range", min: 20, max: 100, default: 70, unit: "%" },
-      { id: "velocityVar", label: "Variação Velocity", type: "range", min: 0, max: 100, default: 25, unit: "%" }
-    ]
-  },
-  {
-    id: "sub-bass",
-    indexLabel: "08",
-    name: "Sub Bass",
-    role: "Subgraves",
-    description: "Fundação grave limpa e estável para sustentar o drop.",
-    modulePath: "magnus-opus/js/generators/subBassGenerator.js",
-    visualizerTitle: "Piano Roll — Sub Bass",
-    rows: ["G2", "F2", "E2", "D2", "C2", "B1", "A1", "G1"],
-    controls: [
-      { id: "movement", label: "Movimento", type: "select", options: ["Estático", "Tônica / Oitava", "Slide Raro"], default: "Estático" },
-      { id: "density", label: "Densidade", type: "range", min: 10, max: 100, default: 40, unit: "%" }
-    ]
-  },
-  {
-    id: "drums",
-    indexLabel: "09",
-    name: "Drums",
-    role: "Ritmo",
-    description: "Padrões rítmicos de bateria para canais separados no FL Studio.",
-    modulePath: "magnus-opus/js/generators/drumsGenerator.js",
-    visualizerTitle: "Step Sequencer — Drums",
-    rows: ["Kick", "Snare", "Clap", "OH Hat", "CH Hat", "Perc"],
-    controls: [
-      { id: "groove", label: "Padrão", type: "select", options: ["Four-on-the-Floor", "Breakbeat", "Minimal", "Hard Groove"], default: "Four-on-the-Floor" },
-      { id: "density", label: "Preenchimento", type: "range", min: 10, max: 100, default: 50, unit: "%" },
-      { id: "swing", label: "Swing", type: "range", min: 0, max: 50, default: 12, unit: "%" }
-    ]
-  }
+  { id: "synth", indexLabel: "01", name: "Synth", role: "Síntese", description: "Texturas, frases e linhas sintéticas para camadas principais ou secundárias.", modulePath: "magnus-opus/js/generators/synthGenerator.js", visualizerTitle: "Piano Roll — Synth", rows: ["C4", "B3", "A3", "G3", "F3", "E3", "D3", "C3"], controls: [{ id: "density", label: "Densidade", type: "range", min: 10, max: 100, default: 55, unit: "%" }, { id: "character", label: "Caráter", type: "select", options: ["Neutro", "Dark", "Hipnótico", "Agressivo"], default: "Dark" }, { id: "syncopation", label: "Síncope", type: "range", min: 0, max: 100, default: 35, unit: "%" }] },
+  { id: "lead", indexLabel: "02", name: "Lead", role: "Melodia", description: "Melodias principais com foco em memorabilidade e variação rítmica.", modulePath: "magnus-opus/js/generators/leadGenerator.js", visualizerTitle: "Piano Roll — Lead", rows: ["C5", "B4", "A4", "G4", "F4", "E4", "D4", "C4"], controls: [{ id: "density", label: "Densidade", type: "range", min: 10, max: 100, default: 60, unit: "%" }, { id: "leap", label: "Saltos Melódicos", type: "range", min: 0, max: 100, default: 30, unit: "%" }, { id: "style", label: "Perfil", type: "select", options: ["Energético", "Emocional", "Catchy", "Dark"], default: "Dark" }] },
+  { id: "pad", indexLabel: "03", name: "Pad", role: "Atmosfera", description: "Camadas harmônicas sustentadas para preenchimento e clima da faixa.", modulePath: "magnus-opus/js/generators/padGenerator.js", visualizerTitle: "Piano Roll — Pad", rows: ["E4", "D4", "C4", "B3", "A3", "G3", "F3", "E3"], controls: [{ id: "voices", label: "Vozes por Acorde", type: "select", options: ["3 notas", "4 notas", "5 notas"], default: "4 notas" }, { id: "tension", label: "Tensão Harmônica", type: "range", min: 0, max: 100, default: 40, unit: "%" }, { id: "sustain", label: "Sustentação", type: "select", options: ["1 Bar", "2 Bars", "4 Bars"], default: "2 Bars" }] },
+  { id: "pluck", indexLabel: "04", name: "Pluck", role: "Percussivo", description: "Notas curtas e rítmicas ideais para groove e movimento contínuo.", modulePath: "magnus-opus/js/generators/pluckGenerator.js", visualizerTitle: "Piano Roll — Pluck", rows: ["C5", "A4", "G4", "E4", "D4", "C4", "A3", "G3"], controls: [{ id: "density", label: "Densidade", type: "range", min: 15, max: 100, default: 65, unit: "%" }, { id: "gate", label: "Comprimento (Gate)", type: "range", min: 10, max: 80, default: 25, unit: "%" }, { id: "swing", label: "Swing", type: "range", min: 0, max: 50, default: 10, unit: "%" }] },
+  { id: "arp", indexLabel: "05", name: "Arp", role: "Arpejo", description: "Sequências arpejadas baseadas na escala e progressão global.", modulePath: "magnus-opus/js/generators/arpGenerator.js", visualizerTitle: "Piano Roll — Arp", rows: ["C5", "B4", "A4", "G4", "E4", "C4", "A3", "E3"], controls: [{ id: "mode", label: "Direção", type: "select", options: ["Up", "Down", "Up/Down", "Random"], default: "Up/Down" }, { id: "rate", label: "Subdivisão", type: "select", options: ["1/8", "1/16", "1/16T"], default: "1/16" }, { id: "range", label: "Extensão", type: "select", options: ["1 Oitava", "2 Oitavas"], default: "2 Oitavas" }] },
+  { id: "chord-stab", indexLabel: "06", name: "Chord / Stab", role: "Harmonia", description: "Progressões de acordes e stabs curtos para impacto em pista.", modulePath: "magnus-opus/js/generators/chordGenerator.js", visualizerTitle: "Piano Roll — Chord / Stab", rows: ["C4", "B3", "A3", "G3", "F3", "E3", "D3", "C3"], controls: [{ id: "format", label: "Formato", type: "select", options: ["Acordes Longos", "Stabs Rítmicos"], default: "Stabs Rítmicos" }, { id: "voicing", label: "Voicing", type: "select", options: ["Fechado", "Aberto", "Inversão"], default: "Aberto" }, { id: "tension", label: "Tensão", type: "range", min: 0, max: 100, default: 50, unit: "%" }] },
+  { id: "bass", indexLabel: "07", name: "Bass", role: "Graves", description: "Linhas de baixo com peso, groove e encaixe harmônico.", modulePath: "magnus-opus/js/generators/bassGenerator.js" },
+  { id: "sub-bass", indexLabel: "08", name: "Sub Bass", role: "Subgraves", description: "Fundação grave limpa e estável para sustentar o drop.", modulePath: "magnus-opus/js/generators/subBassGenerator.js" },
+  { id: "drums", indexLabel: "09", name: "Drums", role: "Ritmo", description: "Padrões rítmicos de bateria para canais separados no FL Studio.", modulePath: "magnus-opus/js/generators/drumsGenerator.js", visualizerTitle: "Step Sequencer — Drums", rows: ["Kick", "Snare", "Clap", "OH Hat", "CH Hat", "Perc"], controls: [{ id: "groove", label: "Padrão", type: "select", options: ["Four-on-the-Floor", "Breakbeat", "Minimal", "Hard Groove"], default: "Four-on-the-Floor" }, { id: "density", label: "Preenchimento", type: "range", min: 10, max: 100, default: 50, unit: "%" }, { id: "swing", label: "Swing", type: "range", min: 0, max: 50, default: 12, unit: "%" }] }
 ];
 
-let activeCategoryId = "synth";
+// Estado exclusivo de Bass (5.1) e Sub Bass (5.2)
+const bassParams = {
+  genre: "dark-techno",
+  algorithm: "hypnotic",
+  bars: 4,
+  groove: 55,
+  syncopation: 40,
+  density: 65,
+  complexity: 45,
+  repetition: 65,
+  variation: 35,
+  octaveMove: 30,
+  noteDuration: 28
+};
+let bassResult = null;
+
+const subParams = {
+  mode: "sustained",
+  useBassRef: false,
+  bars: 4,
+  density: 45,
+  variation: 20,
+  octaveMove: 15
+};
+let subResult = null;
+let subLocked = false;
+
+let activeCategoryId = "bass";
 
 function updateSessionReadout(cfg) {
   const readout = document.getElementById("session-readout");
@@ -158,15 +64,107 @@ function init() {
   let tabsController = null;
 
   try {
+    function runBassGeneration(forceRandomSeed = false) {
+      const cfg = musicalState.getEffectiveConfig("bass");
+      const seed = forceRandomSeed ? null : cfg.seed > 0 ? cfg.seed : null;
+      bassResult = generateBass({
+        root: cfg.root,
+        scaleId: cfg.scale,
+        octave: cfg.octave,
+        bpm: cfg.bpm,
+        ...bassParams,
+        seed
+      });
+      status.setStatus(
+        "success",
+        `Bass gerado (${bassResult.meta.genreName} / ${bassResult.meta.algorithmName}) — ${bassResult.meta.noteCount} notas (${bassResult.meta.noteRange}).`,
+        "Bass pronto"
+      );
+      openTab("bass");
+    }
+
+    function runSubGeneration(forceRandomSeed = false) {
+      if (subLocked) {
+        status.setStatus("error", "Sub Bass está travado (Lock). Destrave para gerar novamente.", "Travado");
+        return;
+      }
+      const cfg = musicalState.getEffectiveConfig("sub-bass");
+      const seed = forceRandomSeed ? null : cfg.seed > 0 ? cfg.seed : null;
+      subResult = generateSubBass({
+        root: cfg.root,
+        scaleId: cfg.scale,
+        bpm: cfg.bpm,
+        ...subParams,
+        referenceBassTrack: subParams.useBassRef && bassResult ? bassResult.track : null,
+        seed
+      });
+      status.setStatus(
+        "success",
+        `Sub Bass gerado (${subResult.meta.modeName}) — ${subResult.meta.noteCount} notas (${subResult.meta.noteRange}).`,
+        "Sub pronto"
+      );
+      openTab("sub-bass");
+    }
+
     function openTab(categoryId) {
       const category = CATEGORIES.find((item) => item.id === categoryId) || CATEGORIES[0];
       activeCategoryId = category.id;
 
-      if (tabsController) {
-        tabsController.setActive(category.id);
-      }
+      if (tabsController) tabsController.setActive(category.id);
 
       const effectiveConfig = musicalState.getEffectiveConfig(category.id);
+
+      if (category.id === "bass") {
+        renderBassWorkspace(workspaceArea, bassParams, bassResult, effectiveConfig, {
+          onChangeParam: (key, val) => {
+            bassParams[key] = val;
+          },
+          onGenerate: () => runBassGeneration(false),
+          onRegenerate: () => runBassGeneration(true),
+          onDownload: () => {
+            if (!bassResult) return;
+            const info = exportSingleTrackMidi({
+              track: bassResult.track,
+              bpm: effectiveConfig.bpm,
+              timeSignature: effectiveConfig.timeSignature,
+              fileName: "Bass.mid"
+            });
+            status.setStatus("success", `Arquivo ${info.fileName} baixado (${info.byteLength} bytes).`, "MIDI exportado");
+          }
+        });
+        return;
+      }
+
+      if (category.id === "sub-bass") {
+        renderSubBassWorkspace(workspaceArea, subParams, subResult, subLocked, Boolean(bassResult), effectiveConfig, {
+          onChangeParam: (key, val) => {
+            subParams[key] = val;
+          },
+          onToggleLock: () => {
+            subLocked = !subLocked;
+            status.setStatus(
+              subLocked ? "loading" : "idle",
+              subLocked ? "Sub Bass travado. Regenerações não alterarão esta camada." : "Sub Bass destravado.",
+              subLocked ? "Travado" : "Sistema pronto"
+            );
+            openTab("sub-bass");
+          },
+          onGenerate: () => runSubGeneration(false),
+          onRegenerate: () => runSubGeneration(true),
+          onDownload: () => {
+            if (!subResult) return;
+            const info = exportSingleTrackMidi({
+              track: subResult.track,
+              bpm: effectiveConfig.bpm,
+              timeSignature: effectiveConfig.timeSignature,
+              fileName: "Sub_Bass.mid"
+            });
+            status.setStatus("success", `Arquivo ${info.fileName} baixado (${info.byteLength} bytes).`, "MIDI exportado");
+          }
+        });
+        return;
+      }
+
       renderWorkspace(workspaceArea, category, effectiveConfig, {
         onGenerate: (cat) => {
           const cfg = musicalState.getEffectiveConfig(cat.id);
@@ -178,18 +176,10 @@ function init() {
           );
         },
         onExport: (cat) => {
-          status.setStatus(
-            "error",
-            `Exportação MIDI de ${cat.name} indisponível nesta sessão.`,
-            "MIDI pendente"
-          );
+          status.setStatus("error", `Exportação MIDI de ${cat.name} ainda não implementada nesta sessão.`, "MIDI pendente");
         },
         onTransport: (actionId, cat) => {
-          status.setStatus(
-            "loading",
-            `Controle "${actionId.toUpperCase()}" de ${cat.name} aguardando conexão com o áudio.`,
-            "Áudio pendente"
-          );
+          status.setStatus("loading", `Controle "${actionId.toUpperCase()}" de ${cat.name} aguardando conexão com o áudio.`, "Áudio pendente");
         }
       });
     }
@@ -235,18 +225,14 @@ function init() {
     document.querySelectorAll("[data-test-state]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const target = btn.dataset.testState;
-        if (target === "loading") {
-          status.setStatus("loading", "Teste visual: estado de carregamento ativo.", "Carregando...");
-        } else if (target === "success") {
-          status.setStatus("success", "Teste visual: operação concluída com sucesso.", "Sucesso");
-        } else if (target === "error") {
-          status.setStatus("error", "Teste visual: exemplo de alerta de erro.", "Erro");
-        }
+        if (target === "loading") status.setStatus("loading", "Teste visual: estado de carregamento ativo.", "Carregando...");
+        else if (target === "success") status.setStatus("success", "Teste visual: operação concluída com sucesso.", "Sucesso");
+        else if (target === "error") status.setStatus("error", "Teste visual: exemplo de alerta de erro.", "Erro");
       });
     });
 
     updateSessionReadout(musicalState.getGlobalConfig());
-    openTab("synth");
+    openTab("bass");
     status.setStatus("idle");
   } catch (err) {
     console.error(err);

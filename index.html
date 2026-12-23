@@ -8,7 +8,6 @@
 </head>
 <body>
   <div class="studio-shell">
-    <!-- Cabeçalho -->
     <header class="studio-header">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">MO</div>
@@ -26,21 +25,17 @@
       </div>
     </header>
 
-    <!-- Navegação por abas -->
     <nav class="tab-bar" aria-label="Categorias de instrumentos">
       <div class="tab-list" id="tab-list" role="tablist"></div>
     </nav>
 
-    <!-- Barra de feedback (loading / sucesso / erro) -->
     <div class="feedback-banner" id="feedback-banner" data-state="idle" role="alert" aria-live="polite" hidden>
       <span class="feedback-icon" id="feedback-icon" aria-hidden="true"></span>
       <span class="feedback-message" id="feedback-message"></span>
       <button type="button" class="feedback-close" id="feedback-close" aria-label="Fechar aviso">×</button>
     </div>
 
-    <!-- Layout principal -->
     <div class="studio-layout">
-      <!-- Painel de configurações globais -->
       <aside class="panel global-panel" aria-labelledby="global-settings-title">
         <div class="panel-header">
           <h2 id="global-settings-title">Configurações Globais</h2>
@@ -149,13 +144,9 @@
         </div>
       </aside>
 
-      <!-- Área principal de conteúdo (aba ativa) -->
-      <main class="workspace-area" id="workspace-area" role="tabpanel" aria-live="polite">
-        <!-- Conteúdo preenchido dinamicamente por workspaceView.js -->
-      </main>
+      <main class="workspace-area" id="workspace-area" role="tabpanel" aria-live="polite"></main>
     </div>
 
-    <!-- Rodapé -->
     <footer class="studio-footer">
       <div class="footer-info">
         <span>MAGNUS OPUS · Sessão 3.5 · Configurações Musicais Globais</span>

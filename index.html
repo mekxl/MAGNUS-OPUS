@@ -48,11 +48,24 @@
         </div>
 
         <div class="control-stack">
-          <div class="field">
-            <label for="global-bpm">BPM</label>
-            <div class="input-with-unit">
-              <input type="number" id="global-bpm" min="60" max="200" step="1" value="128" />
-              <span class="unit">BPM</span>
+          <div class="field-row">
+            <div class="field">
+              <label for="global-bpm">BPM</label>
+              <div class="input-with-unit">
+                <input type="number" id="global-bpm" min="40" max="260" step="1" value="128" />
+                <span class="unit">BPM</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="global-time-signature">Compasso</label>
+              <select id="global-time-signature">
+                <option value="4/4" selected>4/4</option>
+                <option value="3/4">3/4</option>
+                <option value="6/8">6/8</option>
+                <option value="5/4">5/4</option>
+                <option value="7/8">7/8</option>
+              </select>
             </div>
           </div>
 
@@ -77,12 +90,18 @@
           <div class="field">
             <label for="global-scale">Escala</label>
             <select id="global-scale">
+              <option value="major">Maior</option>
               <option value="minor" selected>Menor Natural</option>
               <option value="harmonic-minor">Menor Harmônica</option>
-              <option value="phrygian">Frígio</option>
+              <option value="melodic-minor">Menor Melódica</option>
               <option value="dorian">Dórico</option>
-              <option value="major">Maior</option>
+              <option value="phrygian">Frígio</option>
+              <option value="lydian">Lídio</option>
+              <option value="mixolydian">Mixolídio</option>
+              <option value="locrian">Lócrio</option>
+              <option value="pentatonic-major">Pentatônica Maior</option>
               <option value="pentatonic-minor">Pentatônica Menor</option>
+              <option value="chromatic">Cromática</option>
             </select>
           </div>
 
@@ -94,11 +113,12 @@
                 <option value="2">2 Bars</option>
                 <option value="4" selected>4 Bars</option>
                 <option value="8">8 Bars</option>
+                <option value="16">16 Bars</option>
               </select>
             </div>
 
             <div class="field">
-              <label for="global-octave">Oitava</label>
+              <label for="global-octave">Oitava Ref.</label>
               <select id="global-octave">
                 <option value="1">1</option>
                 <option value="2">2</option>
@@ -108,11 +128,24 @@
               </select>
             </div>
           </div>
+
+          <div class="field">
+            <label for="global-complexity">Complexidade</label>
+            <div class="range-row">
+              <input type="range" id="global-complexity" min="0" max="100" step="1" value="45" />
+              <span class="range-value" id="global-complexity-value">45%</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="global-seed">Seed de Geração (0 = aleatória)</label>
+            <input type="number" id="global-seed" min="0" max="999999999" step="1" value="0" />
+          </div>
         </div>
 
         <div class="global-summary" id="global-summary">
           <div class="summary-title">Sessão Atual</div>
-          <code id="session-readout">128 BPM · A Menor Natural · 4 Bars</code>
+          <code id="session-readout">128 BPM · 4/4 · A Menor Natural · 4 Bars</code>
         </div>
       </aside>
 
@@ -125,7 +158,7 @@
     <!-- Rodapé -->
     <footer class="studio-footer">
       <div class="footer-info">
-        <span>MAGNUS OPUS · Interface Principal (Sessão 2.1)</span>
+        <span>MAGNUS OPUS · Sessão 3.5 · Configurações Musicais Globais</span>
         <span class="separator">·</span>
         <span>HTML5 · CSS3 · Vanilla JS</span>
       </div>

@@ -81,7 +81,7 @@ body {
 .control-stack { display: flex; flex-direction: column; gap: 15px; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
-.field label { font-size: 0.78rem; color: var(--text-muted); font-weight: 600; }
+.field label { font-size: 0.78rem; color: var(--text-muted); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
 .field input[type="number"], .field select { width: 100%; background-color: var(--bg-input); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 9px 11px; font-family: inherit; font-size: 0.88rem; outline: none; }
 .field select { appearance: none; padding-right: 34px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2398a2b8' stroke-width='2.5'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; background-size: 12px 12px; }
 .input-with-unit { position: relative; display: flex; align-items: center; }
@@ -90,6 +90,86 @@ body {
 .range-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
 .range-row input[type="range"] { flex: 1; accent-color: var(--accent); cursor: pointer; }
 .range-value { font-family: var(--font-mono); font-size: 0.78rem; font-weight: 700; color: #dbe4ff; background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-xs); padding: 2px 7px; min-width: 48px; text-align: center; }
+
+/* Bolinha de ajuda (?) com tooltip */
+.help-tip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: rgba(110, 139, 255, 0.16);
+  border: 1px solid rgba(110, 139, 255, 0.45);
+  color: #a9bcff;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: help;
+  flex-shrink: 0;
+  outline: none;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.help-tip:hover,
+.help-tip:focus {
+  background: var(--accent);
+  border-color: var(--accent-hover);
+  color: #070a14;
+}
+
+.help-tip::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  width: 220px;
+  max-width: 68vw;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #0d1018;
+  border: 1px solid rgba(110, 139, 255, 0.45);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+  color: #e6ebff;
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  z-index: 40;
+}
+
+.help-tip::before {
+  content: "";
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: rgba(110, 139, 255, 0.45);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.15s ease;
+  z-index: 41;
+}
+
+.help-tip:hover::after,
+.help-tip:focus::after,
+.help-tip:hover::before,
+.help-tip:focus::before {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
 
 .global-summary { margin-top: 20px; padding: 12px 13px; background: var(--bg-input); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); }
 .summary-title { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: var(--text-dim); margin-bottom: 4px; }
@@ -126,7 +206,7 @@ body {
 .mixer-layer-card { background: var(--bg-input); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .mixer-layer-card.is-selected { border-color: var(--accent); }
 
-/* Piano Roll Interativo (PROMPT 9.1) */
+/* Piano Roll Interativo */
 .pr-wrapper { display: flex; flex-direction: column; gap: 10px; }
 .pr-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; }
 .pr-label { font-size: 0.76rem; color: var(--text-muted); font-weight: 600; }

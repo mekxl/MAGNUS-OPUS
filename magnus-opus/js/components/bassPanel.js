@@ -1,5 +1,6 @@
 /**
  * MAGNUS OPUS — Painel Interativo de Bass (Reconstruído) e Sub Bass
+ * Com ícones de ajuda (?) e tooltips explicativos em cada parâmetro.
  */
 
 import { createCard } from "./ui/card.js";
@@ -10,6 +11,20 @@ import { createMessage } from "./ui/message.js";
 import { midiToNote } from "../engines/theory/notes.js";
 import { BASS_GENRES, BASS_ALGORITHMS, KICK_INTERACTION_MODES } from "../generators/bassGenerator.js";
 import { SUB_BASS_MODES } from "../generators/subBassGenerator.js";
+
+function withHelp(fieldEl, text) {
+  const label = fieldEl.querySelector("label");
+  if (label && text) {
+    const tip = document.createElement("span");
+    tip.className = "help-tip";
+    tip.tabIndex = 0;
+    tip.textContent = "?";
+    tip.setAttribute("data-tip", text);
+    tip.setAttribute("aria-label", text);
+    label.appendChild(tip);
+  }
+  return fieldEl;
+}
 
 function renderPianoRollPreview(track, titleText, emptyText) {
   const container = document.createElement("div");
@@ -77,19 +92,19 @@ export function renderBassWorkspace(container, params, result, globalConfig, cal
   const grid = document.createElement("div");
   grid.className = "controls-grid";
 
-  grid.appendChild(createSelectField({ id: "bass-genre", label: "Gênero", options: Object.values(BASS_GENRES).map((g) => ({ value: g.id, label: g.name })), value: params.genre, onChange: (v) => callbacks.onChangeParam("genre", v) }));
-  grid.appendChild(createSelectField({ id: "bass-algorithm", label: "Algoritmo", options: Object.entries(BASS_ALGORITHMS).map(([value, label]) => ({ value, label })), value: params.algorithm, onChange: (v) => callbacks.onChangeParam("algorithm", v) }));
-  grid.appendChild(createSelectField({ id: "bass-kick-mode", label: "Interação com Kick", options: Object.entries(KICK_INTERACTION_MODES).map(([value, label]) => ({ value, label })), value: params.kickMode || "independent", onChange: (v) => callbacks.onChangeParam("kickMode", v) }));
-  grid.appendChild(createSelectField({ id: "bass-bars", label: "Compassos", options: [1, 2, 4, 8].map((b) => ({ value: String(b), label: `${b} Bar${b > 1 ? "s" : ""}` })), value: String(params.bars), onChange: (v) => callbacks.onChangeParam("bars", Number(v)) }));
+  grid.appendChild(withHelp(createSelectField({ id: "bass-genre", label: "Gênero", options: Object.values(BASS_GENRES).map((g) => ({ value: g.id, label: g.name })), value: params.genre, onChange: (v) => callbacks.onChangeParam("genre", v) }), "Define a oitava, a força (velocity) e a referência rítmica do baixo."));
+  grid.appendChild(withHelp(createSelectField({ id: "bass-algorithm", label: "Algoritmo", options: Object.entries(BASS_ALGORITHMS).map(([value, label]) => ({ value, label })), value: params.algorithm, onChange: (v) => callbacks.onChangeParam("algorithm", v) }), "Escolhe como as notas são criadas: hipnótica/repetitiva foca na tônica e 5ª; melódica passeia mais na escala; agressiva usa tensões."));
+  grid.appendChild(withHelp(createSelectField({ id: "bass-kick-mode", label: "Interação com Kick", options: Object.entries(KICK_INTERACTION_MODES).map(([value, label]) => ({ value, label })), value: params.kickMode || "independent", onChange: (v) => callbacks.onChangeParam("kickMode", v) }), "Controla se o baixo ignora o Kick, bate junto, responde no contratempo ou antecipa. Gere um Kick antes na aba Drums."));
+  grid.appendChild(withHelp(createSelectField({ id: "bass-bars", label: "Compassos", options: [1, 2, 4, 8].map((b) => ({ value: String(b), label: `${b} Bar${b > 1 ? "s" : ""}` })), value: String(params.bars), onChange: (v) => callbacks.onChangeParam("bars", Number(v)) }), "Tamanho total do loop gerado. 4 Bars costuma dar o melhor equilíbrio."));
 
-  grid.appendChild(createSlider({ id: "bass-sustain", label: "Sustentação", value: params.sustain ?? 60, unit: "%", onChange: (v) => callbacks.onChangeParam("sustain", v) }));
-  grid.appendChild(createSlider({ id: "bass-frag", label: "Fragmentação", value: params.fragmentation ?? 25, unit: "%", onChange: (v) => callbacks.onChangeParam("fragmentation", v) }));
-  grid.appendChild(createSlider({ id: "bass-density", label: "Densidade", value: params.density, unit: "%", onChange: (v) => callbacks.onChangeParam("density", v) }));
-  grid.appendChild(createSlider({ id: "bass-groove", label: "Groove", value: params.groove, unit: "%", onChange: (v) => callbacks.onChangeParam("groove", v) }));
-  grid.appendChild(createSlider({ id: "bass-sync", label: "Sincopação", value: params.syncopation, unit: "%", onChange: (v) => callbacks.onChangeParam("syncopation", v) }));
-  grid.appendChild(createSlider({ id: "bass-repetition", label: "Repetição", value: params.repetition, unit: "%", onChange: (v) => callbacks.onChangeParam("repetition", v) }));
-  grid.appendChild(createSlider({ id: "bass-variation", label: "Variação", value: params.variation, unit: "%", onChange: (v) => callbacks.onChangeParam("variation", v) }));
-  grid.appendChild(createSlider({ id: "bass-octave-move", label: "Oitavas", value: params.octaveMove, unit: "%", onChange: (v) => callbacks.onChangeParam("octaveMove", v) }));
+  grid.appendChild(withHelp(createSlider({ id: "bass-sustain", label: "Sustentação", value: params.sustain ?? 60, unit: "%", onChange: (v) => callbacks.onChangeParam("sustain", v) }), "Preferência por notas longas e contínuas. Mais alto = baixo mais cheio e arrastado."));
+  grid.appendChild(withHelp(createSlider({ id: "bass-frag", label: "Fragmentação", value: params.fragmentation ?? 25, unit: "%", onChange: (v) => callbacks.onChangeParam("fragmentation", v) }), "Chance de usar notas curtas (semicolcheias). Mantenha baixo (15%–35%) para evitar excesso de picote."));
+  grid.appendChild(withHelp(createSlider({ id: "bass-density", label: "Densidade", value: params.density, unit: "%", onChange: (v) => callbacks.onChangeParam("density", v) }), "Quantidade total de notas no compasso. Baixo = mais espaço e peso; alto = linha mais cheia."));
+  grid.appendChild(withHelp(createSlider({ id: "bass-groove", label: "Groove", value: params.groove, unit: "%", onChange: (v) => callbacks.onChangeParam("groove", v) }), "Acentuação nos contratempos para deixar o baixo menos reto e mais dançante."));
+  grid.appendChild(withHelp(createSlider({ id: "bass-sync", label: "Sincopação", value: params.syncopation, unit: "%", onChange: (v) => callbacks.onChangeParam("syncopation", v) }), "Deslocamento de notas para fora dos tempos fortes. Entre 20% e 45% soa natural."));
+  grid.appendChild(withHelp(createSlider({ id: "bass-repetition", label: "Repetição", value: params.repetition, unit: "%", onChange: (v) => callbacks.onChangeParam("repetition", v) }), "Chance do 2º compasso repetir o motivo do 1º. Alto = efeito hipnótico."));
+  grid.appendChild(withHelp(createSlider({ id: "bass-variation", label: "Variação", value: params.variation, unit: "%", onChange: (v) => callbacks.onChangeParam("variation", v) }), "Quantidade de mudanças no 3º e 4º compassos para não ficar monótono."));
+  grid.appendChild(withHelp(createSlider({ id: "bass-octave-move", label: "Oitavas", value: params.octaveMove, unit: "%", onChange: (v) => callbacks.onChangeParam("octaveMove", v) }), "Probabilidade de alguma nota dar um salto de oitava acima para criar destaque."));
 
   const controlsCard = createCard({ title: "Controles do Bass", tag: `${globalConfig.root} · ${globalConfig.bpm} BPM`, children: [grid] });
 
@@ -135,12 +150,12 @@ export function renderSubBassWorkspace(container, params, result, isLocked, hasB
 
   const grid = document.createElement("div");
   grid.className = "controls-grid";
-  grid.appendChild(createSelectField({ id: "sub-mode", label: "Estilo de Sub Bass", options: Object.entries(SUB_BASS_MODES).map(([value, label]) => ({ value, label })), value: params.mode, onChange: (v) => callbacks.onChangeParam("mode", v) }));
-  grid.appendChild(createSelectField({ id: "sub-ref", label: "Fonte Harmônica", options: [{ value: "independent", label: "Independente (escala global)" }, { value: "bass", label: hasBassRef ? "Usar Bass gerado como referência" : "Usar Bass (gere um Bass antes)" }], value: params.useBassRef ? "bass" : "independent", onChange: (v) => callbacks.onChangeParam("useBassRef", v === "bass") }));
-  grid.appendChild(createSelectField({ id: "sub-bars", label: "Compassos", options: [1, 2, 4, 8].map((b) => ({ value: String(b), label: `${b} Bar${b > 1 ? "s" : ""}` })), value: String(params.bars), onChange: (v) => callbacks.onChangeParam("bars", Number(v)) }));
-  grid.appendChild(createSlider({ id: "sub-density", label: "Densidade", value: params.density, unit: "%", onChange: (v) => callbacks.onChangeParam("density", v) }));
-  grid.appendChild(createSlider({ id: "sub-variation", label: "Variação", value: params.variation, unit: "%", onChange: (v) => callbacks.onChangeParam("variation", v) }));
-  grid.appendChild(createSlider({ id: "sub-octave-move", label: "Oitavas Graves", value: params.octaveMove, unit: "%", onChange: (v) => callbacks.onChangeParam("octaveMove", v) }));
+  grid.appendChild(withHelp(createSelectField({ id: "sub-mode", label: "Estilo de Sub Bass", options: Object.entries(SUB_BASS_MODES).map(([value, label]) => ({ value, label })), value: params.mode, onChange: (v) => callbacks.onChangeParam("mode", v) }), "Define o ritmo do subgrave: sustentado, pulsado, contratempo, minimal ou com oitavas."));
+  grid.appendChild(withHelp(createSelectField({ id: "sub-ref", label: "Fonte Harmônica", options: [{ value: "independent", label: "Independente (escala global)" }, { value: "bass", label: hasBassRef ? "Usar Bass gerado como referência" : "Usar Bass (gere um Bass antes)" }], value: params.useBassRef ? "bass" : "independent", onChange: (v) => callbacks.onChangeParam("useBassRef", v === "bass") }), "Permite seguir a nota fundamental predominante de cada compasso do Bass sem copiar o ritmo dele."));
+  grid.appendChild(withHelp(createSelectField({ id: "sub-bars", label: "Compassos", options: [1, 2, 4, 8].map((b) => ({ value: String(b), label: `${b} Bar${b > 1 ? "s" : ""}` })), value: String(params.bars), onChange: (v) => callbacks.onChangeParam("bars", Number(v)) }), "Quantidade de compassos do loop de Sub Bass."));
+  grid.appendChild(withHelp(createSlider({ id: "sub-density", label: "Densidade", value: params.density, unit: "%", onChange: (v) => callbacks.onChangeParam("density", v) }), "Controla quantas notas aparecem dentro do compasso."));
+  grid.appendChild(withHelp(createSlider({ id: "sub-variation", label: "Variação", value: params.variation, unit: "%", onChange: (v) => callbacks.onChangeParam("variation", v) }), "Chance de incluir uma nota de tensão/quinta no final do loop."));
+  grid.appendChild(withHelp(createSlider({ id: "sub-octave-move", label: "Oitavas Graves", value: params.octaveMove, unit: "%", onChange: (v) => callbacks.onChangeParam("octaveMove", v) }), "Uso controlado de oitava acima dentro da região segura de subgrave."));
 
   const controlsCard = createCard({ title: "Controles do Sub Bass", tag: isLocked ? "TRAVADO" : `${globalConfig.root} · ${globalConfig.bpm} BPM`, children: [grid] });
 

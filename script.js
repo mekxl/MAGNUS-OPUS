@@ -6,6 +6,7 @@ import { SCALES } from "./magnus-opus/js/engines/theory/scales.js";
 import { exportSingleTrackMidi } from "./magnus-opus/js/engines/midi/midiExport.js";
 import { checkLayersCompatibility } from "./magnus-opus/js/engines/theory/compatibilityChecker.js";
 import { audioEngine } from "./magnus-opus/js/engines/audio/audioEngine.js";
+import { accelerateMelody } from "./magnus-opus/js/engines/composition/accelerateEngine.js";
 
 import {
   resolvePersonaProfile,
@@ -127,9 +128,9 @@ const personaState = {
 };
 
 const stateMap = {
-  bass: { params: { genre: "dark-techno", algorithm: "hypnotic", kickMode: "independent", bars: 4, sustain: 60, fragmentation: 25, groove: 55, syncopation: 30, density: 55, complexity: 45, repetition: 70, variation: 30, octaveMove: 25 }, result: null, locked: false, enabled: true, volume: 0.85, generationId: null },
+  bass: { params: { genre: "dark-techno", algorithm: "hypnotic", kickMode: "independent", bars: 4, sustain: 60, fragmentation: 25, groove: 55, syncopation: 30, density: 55, complexity: 45, repetition: 70, variation: 30, octaveMove: 25 }, result: null, baseResult: null, accel: { intensity: "moderado", isAccelerated: false, addedCount: 0, originalScore: null }, locked: false, enabled: true, volume: 0.85, generationId: null },
   "sub-bass": { params: { mode: "sustained", useBassRef: false, bars: 4, density: 45, variation: 20, octaveMove: 15 }, result: null, locked: false, enabled: true, volume: 0.85, generationId: null },
-  lead: { params: { style: "melodic-techno", algorithm: "motif", contour: "arch", bars: 4, complexity: 50, density: 50, avgDuration: 62, rests: 35, range: 14, leaps: 30, motifRepetition: 70, variation: 35 }, result: null, locked: false, enabled: true, volume: 0.78, generationId: null },
+  lead: { params: { style: "melodic-techno", algorithm: "motif", contour: "arch", bars: 4, complexity: 50, density: 50, avgDuration: 62, rests: 35, range: 14, leaps: 30, motifRepetition: 70, variation: 35 }, result: null, baseResult: null, accel: { intensity: "moderado", isAccelerated: false, addedCount: 0, originalScore: null }, locked: false, enabled: true, volume: 0.78, generationId: null },
   pad: { params: { atmosphere: "dark", bars: 4, chordChanges: 4, chordDuration: 85, density: 60, complexity: 50, inversion: 0 }, result: null, locked: false, enabled: true, volume: 0.55, generationId: null },
   pluck: { params: { bars: 4, density: 60, complexity: 45, velocity: 98, repetition: 65, variation: 35, octaveSpan: 2 }, result: null, locked: false, enabled: true, volume: 0.72, generationId: null },
   arp: { params: { direction: "upDown", subdivision: "1/16", bars: 4, octaves: 2, density: 85, complexity: 50, velocity: 96, repetition: 60, variation: 30 }, result: null, locked: false, enabled: true, volume: 0.65, generationId: null },
@@ -199,6 +200,15 @@ function getAllMixerLayers() {
   return [...melodic, ...drums];
 }
 
+function cloneResult(res) {
+  if (!res) return null;
+  return {
+    ...res,
+    meta: { ...res.meta },
+    track: { ...res.track, notes: res.track.notes.map((n) => ({ ...n })) }
+  };
+}
+
 function init() {
   const status = createStatusController();
   const tabList = document.getElementById("tab-list");
@@ -221,9 +231,7 @@ function init() {
     const seed = forceRandom ? null : cfg.seed > 0 ? cfg.seed : null;
     const base = { root: cfg.root, scaleId: cfg.scale, octave: cfg.octave, bpm: cfg.bpm, ...slot.params, seed };
 
-    if (id === "bass") {
-      slot.result = generateBass({ ...base, kickTrack: drumsResults.kick?.track || null });
-    }
+    if (id === "bass") slot.result = generateBass({ ...base, kickTrack: drumsResults.kick?.track || null });
     if (id === "sub-bass") slot.result = generateSubBass({ ...base, referenceBassTrack: slot.params.useBassRef && stateMap.bass.result ? stateMap.bass.result.track : null });
     if (id === "lead") slot.result = generateLead(base);
     if (id === "pad") slot.result = generatePad(base);
@@ -232,14 +240,69 @@ function init() {
     if (id === "chord-stab") slot.result = generateChordStab(base);
     if (id === "synth") slot.result = generateSynth(base);
 
+    if (id === "bass" || id === "lead") {
+      slot.baseResult = cloneResult(slot.result);
+      slot.accel = { ...slot.accel, isAccelerated: false, addedCount: 0, originalScore: slot.result?.mis?.score ?? null };
+    }
+
     slot.generationId = makeGenId(id);
     if (!selectedEditId) selectedEditId = id;
     if (rerender) {
-      const scoreText = slot.result.meta.score ? ` · Score ${slot.result.meta.score}/100` : "";
+      const scoreText = slot.result.meta.score ? ` · MIS ${slot.result.meta.score}/100` : "";
       status.setStatus("success", `${id.toUpperCase()} gerado (${slot.result.meta.noteCount} notas${scoreText}).`, "Gerado");
       openTab(id);
     }
     return true;
+  }
+
+  function runAccelerate(id) {
+    const slot = stateMap[id];
+    if (!slot?.baseResult) return;
+    const cfg = musicalState.getEffectiveConfig(id);
+    const acc = accelerateMelody({
+      instrument: id,
+      baseNotes: slot.baseResult.track.notes,
+      root: cfg.root,
+      scaleId: cfg.scale,
+      bars: slot.params.bars || cfg.bars,
+      bpm: cfg.bpm,
+      genre: slot.params.genre || slot.params.style || "dark-techno",
+      intensity: slot.accel.intensity,
+      kickTrack: id === "bass" ? drumsResults.kick?.track || null : null
+    });
+
+    slot.result = {
+      ...slot.baseResult,
+      track: { ...slot.baseResult.track, notes: acc.notes },
+      mis: acc.acceleratedMis,
+      meta: {
+        ...slot.baseResult.meta,
+        noteCount: acc.notes.length,
+        score: acc.acceleratedMis.score,
+        avgDuration: acc.acceleratedMis.stats.avgDuration
+      }
+    };
+    slot.accel = {
+      intensity: acc.intensity,
+      isAccelerated: true,
+      addedCount: acc.addedCount,
+      originalScore: acc.originalMis.score
+    };
+    status.setStatus(
+      "success",
+      `${id.toUpperCase()} acelerado (${acc.intensity}): +${acc.addedCount} nota(s) adicionada(s), MIS ${acc.originalMis.score} → ${acc.acceleratedMis.score}.`,
+      "Acelerado"
+    );
+    openTab(id);
+  }
+
+  function restoreOriginal(id) {
+    const slot = stateMap[id];
+    if (!slot?.baseResult) return;
+    slot.result = cloneResult(slot.baseResult);
+    slot.accel = { ...slot.accel, isAccelerated: false, addedCount: 0, originalScore: slot.baseResult?.mis?.score ?? null };
+    status.setStatus("idle", `${id.toUpperCase()} restaurado para a versão original.`, "Original");
+    openTab(id);
   }
 
   function runDrumElement(id) {
@@ -375,12 +438,22 @@ function init() {
     }
 
     if (category.id === "bass") {
-      renderBassWorkspace(workspaceArea, stateMap.bass.params, stateMap.bass.result, cfg, {
-        onChangeParam: (k, v) => { stateMap.bass.params[k] = v; },
-        onGenerate: () => runGenerator("bass", false),
-        onRegenerate: () => runGenerator("bass", true),
-        onDownload: () => exportLayer("bass", "Bass.mid")
-      });
+      renderBassWorkspace(
+        workspaceArea,
+        stateMap.bass.params,
+        stateMap.bass.result,
+        cfg,
+        {
+          onChangeParam: (k, v) => { stateMap.bass.params[k] = v; },
+          onGenerate: () => runGenerator("bass", false),
+          onRegenerate: () => runGenerator("bass", true),
+          onDownload: () => exportLayer("bass", "Bass.mid"),
+          onChangeAccelIntensity: (val) => { stateMap.bass.accel.intensity = val; },
+          onAccelerate: () => runAccelerate("bass"),
+          onRestoreOriginal: () => restoreOriginal("bass")
+        },
+        stateMap.bass.accel
+      );
       return;
     }
 
@@ -397,13 +470,25 @@ function init() {
 
     if (category.id === "lead") {
       const compat = checkLayersCompatibility({ bass: stateMap.bass.result, subBass: stateMap["sub-bass"].result, lead: stateMap.lead.result, globalConfig: musicalState.getGlobalConfig() });
-      renderLeadWorkspace(workspaceArea, stateMap.lead.params, stateMap.lead.result, stateMap.lead.locked, compat, cfg, {
-        onChangeParam: (k, v) => { stateMap.lead.params[k] = v; },
-        onToggleLock: () => { stateMap.lead.locked = !stateMap.lead.locked; openTab("lead"); },
-        onGenerate: () => runGenerator("lead", false),
-        onRegenerate: () => runGenerator("lead", true),
-        onDownload: () => exportLayer("lead", "Lead.mid")
-      });
+      renderLeadWorkspace(
+        workspaceArea,
+        stateMap.lead.params,
+        stateMap.lead.result,
+        stateMap.lead.locked,
+        compat,
+        cfg,
+        {
+          onChangeParam: (k, v) => { stateMap.lead.params[k] = v; },
+          onToggleLock: () => { stateMap.lead.locked = !stateMap.lead.locked; openTab("lead"); },
+          onGenerate: () => runGenerator("lead", false),
+          onRegenerate: () => runGenerator("lead", true),
+          onDownload: () => exportLayer("lead", "Lead.mid"),
+          onChangeAccelIntensity: (val) => { stateMap.lead.accel.intensity = val; },
+          onAccelerate: () => runAccelerate("lead"),
+          onRestoreOriginal: () => restoreOriginal("lead")
+        },
+        stateMap.lead.accel
+      );
       return;
     }
 

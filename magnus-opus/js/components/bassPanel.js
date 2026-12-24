@@ -1,6 +1,5 @@
 /**
- * MAGNUS OPUS — Painel Interativo de Bass (Reconstruído) e Sub Bass
- * Com ícones de ajuda (?) e tooltips explicativos em cada parâmetro.
+ * MAGNUS OPUS — Painel Interativo de Bass (com (?) e MIS) e Sub Bass
  */
 
 import { createCard } from "./ui/card.js";
@@ -11,6 +10,7 @@ import { createMessage } from "./ui/message.js";
 import { midiToNote } from "../engines/theory/notes.js";
 import { BASS_GENRES, BASS_ALGORITHMS, KICK_INTERACTION_MODES } from "../generators/bassGenerator.js";
 import { SUB_BASS_MODES } from "../generators/subBassGenerator.js";
+import { renderMISCard } from "./misCard.js";
 
 function withHelp(fieldEl, text) {
   const label = fieldEl.querySelector("label");
@@ -79,7 +79,7 @@ export function renderBassWorkspace(container, params, result, globalConfig, cal
   titleGroup.innerHTML = `
     <span class="workspace-kicker">Aba 07 · Graves · Motor Inteligente</span>
     <h2>Bass</h2>
-    <p>Frases contínuas com motivos, avaliação de candidatos, sustentação real e exportação em <code>Bass.mid</code>.</p>
+    <p>Frases contínuas com motivos, avaliação MIS e exportação em <code>Bass.mid</code>.</p>
   `;
 
   const actionBar = document.createElement("div");
@@ -91,7 +91,6 @@ export function renderBassWorkspace(container, params, result, globalConfig, cal
 
   const grid = document.createElement("div");
   grid.className = "controls-grid";
-
   grid.appendChild(withHelp(createSelectField({ id: "bass-genre", label: "Gênero", options: Object.values(BASS_GENRES).map((g) => ({ value: g.id, label: g.name })), value: params.genre, onChange: (v) => callbacks.onChangeParam("genre", v) }), "Define a oitava, a força (velocity) e a referência rítmica do baixo."));
   grid.appendChild(withHelp(createSelectField({ id: "bass-algorithm", label: "Algoritmo", options: Object.entries(BASS_ALGORITHMS).map(([value, label]) => ({ value, label })), value: params.algorithm, onChange: (v) => callbacks.onChangeParam("algorithm", v) }), "Escolhe como as notas são criadas: hipnótica/repetitiva foca na tônica e 5ª; melódica passeia mais na escala; agressiva usa tensões."));
   grid.appendChild(withHelp(createSelectField({ id: "bass-kick-mode", label: "Interação com Kick", options: Object.entries(KICK_INTERACTION_MODES).map(([value, label]) => ({ value, label })), value: params.kickMode || "independent", onChange: (v) => callbacks.onChangeParam("kickMode", v) }), "Controla se o baixo ignora o Kick, bate junto, responde no contratempo ou antecipa. Gere um Kick antes na aba Drums."));
@@ -111,12 +110,7 @@ export function renderBassWorkspace(container, params, result, globalConfig, cal
   const infoRow = document.createElement("div");
   infoRow.className = "gen-info-row";
   if (result) {
-    infoRow.innerHTML = `
-      <span class="panel-tag">Score: ${result.meta.score}/100</span>
-      <span class="panel-tag">Dur. média: ${result.meta.avgDuration} beats</span>
-      <span class="panel-tag">Faixa: ${result.meta.noteRange}</span>
-      <span class="panel-tag">Seed: ${result.meta.seed}</span>
-    `;
+    infoRow.innerHTML = `<span class="panel-tag">Dur. média: ${result.meta.avgDuration} beats</span><span class="panel-tag">Faixa: ${result.meta.noteRange}</span><span class="panel-tag">Seed: ${result.meta.seed}</span>`;
   }
 
   const visCard = createCard({
@@ -125,7 +119,7 @@ export function renderBassWorkspace(container, params, result, globalConfig, cal
     children: [result ? infoRow : null, renderPianoRollPreview(result?.track, "Bassline", "Clique em Gerar para criar uma bassline musicalmente coerente.")]
   });
 
-  container.append(headerCard, controlsCard, visCard);
+  container.append(headerCard, controlsCard, visCard, renderMISCard(result?.mis, { onRegenerate: () => callbacks.onRegenerate() }));
 }
 
 export function renderSubBassWorkspace(container, params, result, isLocked, hasBassRef, globalConfig, callbacks) {
@@ -134,11 +128,7 @@ export function renderSubBassWorkspace(container, params, result, isLocked, hasB
   const headerCard = createCard({ className: "workspace-header" });
   const titleGroup = document.createElement("div");
   titleGroup.className = "workspace-title-group";
-  titleGroup.innerHTML = `
-    <span class="workspace-kicker">Aba 08 · Subgraves</span>
-    <h2>Sub Bass</h2>
-    <p>Linhas independentes de subgrave com predominância de fundamentais e exportação em <code>Sub_Bass.mid</code>.</p>
-  `;
+  titleGroup.innerHTML = `<span class="workspace-kicker">Aba 08 · Subgraves</span><h2>Sub Bass</h2><p>Linhas independentes de subgrave com predominância de fundamentais e exportação em <code>Sub_Bass.mid</code>.</p>`;
 
   const actionBar = document.createElement("div");
   actionBar.className = "action-bar";

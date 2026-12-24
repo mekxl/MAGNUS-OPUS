@@ -1,6 +1,5 @@
 /**
- * MAGNUS OPUS — Painel Interativo de Lead (Reconstruído) + Compatibilidade
- * Com ícones de ajuda (?) e tooltips explicativos em cada parâmetro.
+ * MAGNUS OPUS — Painel Interativo de Lead (com (?) e MIS) + Compatibilidade
  */
 
 import { createCard } from "./ui/card.js";
@@ -10,6 +9,7 @@ import { createSelectField } from "./ui/selectField.js";
 import { createMessage } from "./ui/message.js";
 import { midiToNote } from "../engines/theory/notes.js";
 import { LEAD_STYLES, LEAD_ALGORITHMS, CONTOUR_TYPES } from "../generators/leadGenerator.js";
+import { renderMISCard } from "./misCard.js";
 
 function withHelp(fieldEl, text) {
   const label = fieldEl.querySelector("label");
@@ -97,7 +97,7 @@ export function renderLeadWorkspace(container, params, result, isLocked, compati
   titleGroup.innerHTML = `
     <span class="workspace-kicker">Aba 02 · Melodia · Motor Inteligente</span>
     <h2>Lead</h2>
-    <p>Frases melódicas com contorno, pausas intencionais, avaliação de candidatos e exportação em <code>Lead.mid</code>.</p>
+    <p>Frases melódicas com contorno, pausas intencionais, avaliação MIS e exportação em <code>Lead.mid</code>.</p>
   `;
 
   const actionBar = document.createElement("div");
@@ -129,12 +129,7 @@ export function renderLeadWorkspace(container, params, result, isLocked, compati
   const infoRow = document.createElement("div");
   infoRow.className = "gen-info-row";
   if (result) {
-    infoRow.innerHTML = `
-      <span class="panel-tag">Score: ${result.meta.score}/100</span>
-      <span class="panel-tag">Dur. média: ${result.meta.avgDuration} beats</span>
-      <span class="panel-tag">Faixa: ${result.meta.noteRange}</span>
-      <span class="panel-tag">Seed: ${result.meta.seed}</span>
-    `;
+    infoRow.innerHTML = `<span class="panel-tag">Dur. média: ${result.meta.avgDuration} beats</span><span class="panel-tag">Faixa: ${result.meta.noteRange}</span><span class="panel-tag">Seed: ${result.meta.seed}</span>`;
   }
 
   const visCard = createCard({
@@ -143,5 +138,11 @@ export function renderLeadWorkspace(container, params, result, isLocked, compati
     children: [result ? infoRow : null, renderLeadPreview(result?.track)]
   });
 
-  container.append(headerCard, controlsCard, visCard, renderCompatibilityCard(compatibilityReport));
+  container.append(
+    headerCard,
+    controlsCard,
+    visCard,
+    renderMISCard(result?.mis, { onRegenerate: isLocked ? null : () => callbacks.onRegenerate() }),
+    renderCompatibilityCard(compatibilityReport)
+  );
 }

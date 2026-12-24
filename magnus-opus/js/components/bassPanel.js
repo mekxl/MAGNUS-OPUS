@@ -1,5 +1,5 @@
 /**
- * MAGNUS OPUS — Painel Interativo de Bass (com (?) e MIS) e Sub Bass
+ * MAGNUS OPUS — Painel Interativo de Bass (com (?), MIS e ACELERAR) e Sub Bass
  */
 
 import { createCard } from "./ui/card.js";
@@ -10,6 +10,7 @@ import { createMessage } from "./ui/message.js";
 import { midiToNote } from "../engines/theory/notes.js";
 import { BASS_GENRES, BASS_ALGORITHMS, KICK_INTERACTION_MODES } from "../generators/bassGenerator.js";
 import { SUB_BASS_MODES } from "../generators/subBassGenerator.js";
+import { ACCELERATE_INTENSITIES } from "../engines/composition/accelerateEngine.js";
 import { renderMISCard } from "./misCard.js";
 
 function withHelp(fieldEl, text) {
@@ -39,7 +40,7 @@ function renderPianoRollPreview(track, titleText, emptyText) {
 
   const meta = document.createElement("div");
   meta.className = "visualizer-meta";
-  meta.innerHTML = `<span>${titleText} — 1º compasso (16 steps)</span><span>Total gerado: ${track.notes.length} notas</span>`;
+  meta.innerHTML = `<span>${titleText} — 1º compasso (azul = original · verde = acelerado)</span><span>Total: ${track.notes.length} notas</span>`;
   container.appendChild(meta);
 
   const grid = document.createElement("div");
@@ -54,13 +55,16 @@ function renderPianoRollPreview(track, titleText, emptyText) {
     for (let step = 0; step < 16; step++) {
       const cellStart = step * 0.25;
       const cellEnd = cellStart + 0.25;
-      const hasNote = pool.some(
+      const matches = pool.filter(
         (n) => n.midi === midi && n.startBeat <= cellEnd - 0.05 && n.startBeat + n.durationBeats > cellStart + 0.04
       );
       const cell = document.createElement("div");
       const classes = ["grid-cell"];
       if (step % 4 === 0) classes.push("is-beat");
-      if (hasNote) classes.push("is-active-note");
+      if (matches.length > 0) {
+        const hasAccel = matches.some((n) => n.source === "accelerate");
+        classes.push(hasAccel ? "is-accel-note" : "is-active-note");
+      }
       cell.className = classes.join(" ");
       grid.appendChild(cell);
     }
@@ -70,7 +74,7 @@ function renderPianoRollPreview(track, titleText, emptyText) {
   return container;
 }
 
-export function renderBassWorkspace(container, params, result, globalConfig, callbacks) {
+export function renderBassWorkspace(container, params, result, globalConfig, callbacks, accelState = {}) {
   container.innerHTML = "";
 
   const headerCard = createCard({ className: "workspace-header" });
@@ -79,7 +83,7 @@ export function renderBassWorkspace(container, params, result, globalConfig, cal
   titleGroup.innerHTML = `
     <span class="workspace-kicker">Aba 07 · Graves · Motor Inteligente</span>
     <h2>Bass</h2>
-    <p>Frases contínuas com motivos, avaliação MIS e exportação em <code>Bass.mid</code>.</p>
+    <p>Frases contínuas com motivos, avaliação MIS, <strong>ACELERAR</strong> não destrutivo e exportação em <code>Bass.mid</code>.</p>
   `;
 
   const actionBar = document.createElement("div");
@@ -88,6 +92,30 @@ export function renderBassWorkspace(container, params, result, globalConfig, cal
   actionBar.appendChild(createButton({ label: "Regenerar", variant: "secondary", onClick: () => callbacks.onRegenerate() }));
   actionBar.appendChild(createButton({ label: "Baixar Bass.mid", variant: "secondary", disabled: !result, onClick: () => callbacks.onDownload() }));
   headerCard.append(titleGroup, actionBar);
+
+  // Barra ACELERAR
+  const accelBar = document.createElement("div");
+  accelBar.className = "accel-bar";
+  const accelSelect = document.createElement("select");
+  accelSelect.className = "pr-select";
+  Object.values(ACCELERATE_INTENSITIES).forEach((item) => {
+    const opt = document.createElement("option");
+    opt.value = item.id;
+    opt.textContent = item.name;
+    if ((accelState.intensity || "moderado") === item.id) opt.selected = true;
+    accelSelect.appendChild(opt);
+  });
+  accelSelect.addEventListener("change", () => callbacks.onChangeAccelIntensity?.(accelSelect.value));
+
+  accelBar.appendChild(createButton({ label: "ACELERAR", variant: "primary", className: "transport-btn", disabled: !result, onClick: () => callbacks.onAccelerate?.() }));
+  accelBar.appendChild(accelSelect);
+  if (accelState.isAccelerated) {
+    accelBar.appendChild(createButton({ label: "Original", variant: "ghost", className: "transport-btn", onClick: () => callbacks.onRestoreOriginal?.() }));
+    const info = document.createElement("span");
+    info.style.cssText = "font-size:0.78rem;color:#2dd483;font-family:ui-monospace,monospace;";
+    info.textContent = `+${accelState.addedCount || 0} notas · MIS ${accelState.originalScore ?? "?"} → ${result?.mis?.score ?? "?"}`;
+    accelBar.appendChild(info);
+  }
 
   const grid = document.createElement("div");
   grid.className = "controls-grid";
@@ -116,7 +144,7 @@ export function renderBassWorkspace(container, params, result, globalConfig, cal
   const visCard = createCard({
     title: "Visualização — Bass",
     tag: result ? `${result.meta.noteCount} NOTAS` : "VAZIO",
-    children: [result ? infoRow : null, renderPianoRollPreview(result?.track, "Bassline", "Clique em Gerar para criar uma bassline musicalmente coerente.")]
+    children: [result ? infoRow : null, accelBar, renderPianoRollPreview(result?.track, "Bassline", "Clique em Gerar para criar uma bassline musicalmente coerente.")]
   });
 
   container.append(headerCard, controlsCard, visCard, renderMISCard(result?.mis, { onRegenerate: () => callbacks.onRegenerate() }));
@@ -124,7 +152,6 @@ export function renderBassWorkspace(container, params, result, globalConfig, cal
 
 export function renderSubBassWorkspace(container, params, result, isLocked, hasBassRef, globalConfig, callbacks) {
   container.innerHTML = "";
-
   const headerCard = createCard({ className: "workspace-header" });
   const titleGroup = document.createElement("div");
   titleGroup.className = "workspace-title-group";
@@ -148,7 +175,6 @@ export function renderSubBassWorkspace(container, params, result, isLocked, hasB
   grid.appendChild(withHelp(createSlider({ id: "sub-octave-move", label: "Oitavas Graves", value: params.octaveMove, unit: "%", onChange: (v) => callbacks.onChangeParam("octaveMove", v) }), "Uso controlado de oitava acima dentro da região segura de subgrave."));
 
   const controlsCard = createCard({ title: "Controles do Sub Bass", tag: isLocked ? "TRAVADO" : `${globalConfig.root} · ${globalConfig.bpm} BPM`, children: [grid] });
-
   const infoRow = document.createElement("div");
   infoRow.className = "gen-info-row";
   if (result) {

@@ -1,7 +1,7 @@
 /**
- * MAGNUS OPUS — Novo Gerador Inteligente de Bass (Hierárquico em 11 Etapas)
- * Prioriza continuidade, groove, sustentação, relações harmônicas reais,
- * motivos de 1/2/4/8 compassos, interação opcional com o Kick e avaliação de candidatos.
+ * MAGNUS OPUS — Gerador Inteligente de Bass integrado ao MIS
+ * Gera múltiplos candidatos, descarta falhas graves, preserva diversidade
+ * e anexa o relatório completo `mis`.
  */
 
 import { getScalePitchClasses } from "../engines/theory/scales.js";
@@ -12,7 +12,7 @@ import {
   resolveDurationPalette,
   transformMotif
 } from "../engines/composition/motifEngine.js";
-import { evaluateBassCandidate } from "../engines/composition/musicalEvaluator.js";
+import { evaluateMIS } from "../engines/composition/misEngine.js";
 
 export const BASS_GENRES = Object.freeze({
   "dark-techno": Object.freeze({ id: "dark-techno", name: "Dark Techno", octaveOffset: -1, baseVelocity: 112, defaultSustain: 55, defaultFrag: 30 }),
@@ -71,38 +71,24 @@ function buildBassMotif({ algorithm, sustain, fragmentation, density, groove, sy
     return events;
   }
 
-  // Constrói o motivo respeitando duração real (sem forçar semicolcheias em cada slot)
   while (cursor < 3.9 && events.length < targetEvents) {
     const rawDur = palette[Math.floor(rng() * palette.length)];
     const durationBeats = Math.min(4 - cursor, Math.max(0.25, rawDur));
-
     let startBeat = cursor;
-    // Interação opcional com o Kick
-    if (kickBeats.length > 0 && events.length > 0) {
-      if (kickTrack && rng() < (syncopation / 100) * 0.65) {
-        const nearestKick = kickBeats[Math.floor(rng() * kickBeats.length)];
-        if (Math.abs(nearestKick - cursor) <= 0.5) startBeat = nearestKick;
-      }
+
+    if (kickBeats.length > 0 && events.length > 0 && kickTrack && rng() < (syncopation / 100) * 0.65) {
+      const nearestKick = kickBeats[Math.floor(rng() * kickBeats.length)];
+      if (Math.abs(nearestKick - cursor) <= 0.5) startBeat = nearestKick;
     }
 
-    // Escolha harmônica estrutural: fundamental (0), 5ª justa (4), terça (2), oitava (7)
     let degreeOffset = 0;
-    if (events.length === 0) {
-      degreeOffset = 0; // Ancora sempre na fundamental
-    } else if (algorithm === "melodic") {
-      degreeOffset = [0, 2, 4, 3, 5][Math.floor(rng() * 5)];
-    } else if (algorithm === "aggressive") {
-      degreeOffset = rng() < 0.65 ? 0 : rng() < 0.5 ? 1 : 4;
-    } else if (algorithm === "hypnotic" || algorithm === "repetitive") {
-      degreeOffset = rng() < 0.72 ? 0 : 4;
-    } else {
-      degreeOffset = rng() < 0.55 ? 0 : rng() < 0.7 ? 4 : 2;
-    }
+    if (events.length === 0) degreeOffset = 0;
+    else if (algorithm === "melodic") degreeOffset = [0, 2, 4, 3, 5][Math.floor(rng() * 5)];
+    else if (algorithm === "aggressive") degreeOffset = rng() < 0.65 ? 0 : rng() < 0.5 ? 1 : 4;
+    else if (algorithm === "hypnotic" || algorithm === "repetitive") degreeOffset = rng() < 0.72 ? 0 : 4;
+    else degreeOffset = rng() < 0.55 ? 0 : rng() < 0.7 ? 4 : 2;
 
-    // Salto de oitava controlado
-    if (events.length > 0 && rng() < (octaveMove / 100) * 0.45) {
-      degreeOffset += 7;
-    }
+    if (events.length > 0 && rng() < (octaveMove / 100) * 0.45) degreeOffset += 7;
 
     const grooveAccent = Math.abs((startBeat % 1) - 0.5) < 0.1 && groove > 40 ? 6 : 0;
     events.push({
@@ -112,7 +98,6 @@ function buildBassMotif({ algorithm, sustain, fragmentation, density, groove, sy
       velocityBoost: startBeat === 0 ? 8 : grooveAccent
     });
 
-    // Pausa natural controlada quando o groove é mais solto
     const gap = rng() < (100 - density) / 140 ? 0.5 : 0;
     cursor = Number((cursor + durationBeats + gap).toFixed(3));
   }
@@ -120,77 +105,44 @@ function buildBassMotif({ algorithm, sustain, fragmentation, density, groove, sy
   return events;
 }
 
-function generateSingleBassCandidate({
-  genreDef,
-  pitchClasses,
-  rootMidiBase,
-  algorithm,
-  bars,
-  groove,
-  syncopation,
-  density,
-  complexity,
-  repetition,
-  variation,
-  octaveMove,
-  sustain,
-  fragmentation,
-  kickTrack,
-  kickMode,
-  rng
-}) {
-  const effectiveKick = kickMode === "independent" ? null : kickTrack;
-  const motifBar = buildBassMotif({
-    algorithm,
-    sustain,
-    fragmentation,
-    density,
-    groove,
-    syncopation,
-    octaveMove,
-    kickTrack: effectiveKick,
-    rng
-  });
-
+function generateCandidate(opts) {
+  const effectiveKick = opts.kickMode === "independent" ? null : opts.kickTrack;
+  const motifBar = buildBassMotif({ ...opts, kickTrack: effectiveKick });
   const notes = [];
-  for (let bar = 0; bar < bars; bar++) {
+
+  for (let bar = 0; bar < opts.bars; bar++) {
     let barMotif;
-    if (bar === 0) {
-      barMotif = motifBar;
-    } else if (bar === 1) {
-      barMotif = rng() < repetition / 100
+    if (bar === 0) barMotif = motifBar;
+    else if (bar === 1) {
+      barMotif = opts.rng() < opts.repetition / 100
         ? transformMotif(motifBar, "literal")
-        : transformMotif(motifBar, "rhythmic-variation", { variationAmount: variation / 100, rng });
+        : transformMotif(motifBar, "rhythmic-variation", { variationAmount: opts.variation / 100, rng: opts.rng });
     } else if (bar === 2) {
-      barMotif = transformMotif(motifBar, complexity > 55 ? "transpose" : "alter-end", {
-        shiftDegrees: rng() < 0.5 ? 2 : 4,
-        rng
+      barMotif = transformMotif(motifBar, opts.complexity > 55 ? "transpose" : "alter-end", {
+        shiftDegrees: opts.rng() < 0.5 ? 2 : 4,
+        rng: opts.rng
       });
     } else {
-      barMotif = transformMotif(motifBar, "alter-end", { shiftDegrees: 4, rng });
+      barMotif = transformMotif(motifBar, "alter-end", { shiftDegrees: 4, rng: opts.rng });
     }
 
     barMotif.forEach((ev) => {
       let start = bar * 4 + ev.startBeat;
-      if (kickMode === "answer" && Math.abs(ev.startBeat % 1) < 0.05) {
-        start += 0.5;
-      } else if (kickMode === "anticipate" && ev.startBeat >= 1 && ev.startBeat < 3.5 && rng() < 0.4) {
-        start -= 0.25;
-      }
+      if (opts.kickMode === "answer" && Math.abs(ev.startBeat % 1) < 0.05) start += 0.5;
+      else if (opts.kickMode === "anticipate" && ev.startBeat >= 1 && ev.startBeat < 3.5 && opts.rng() < 0.4) start -= 0.25;
       start = Math.max(bar * 4, Math.min((bar + 1) * 4 - 0.25, start));
 
       notes.push(
         createNoteEvent({
-          midi: degreeToBassMidi(ev.degreeOffset, pitchClasses, rootMidiBase),
+          midi: degreeToBassMidi(ev.degreeOffset, opts.pitchClasses, opts.rootMidiBase),
           startBeat: Number(start.toFixed(3)),
           durationBeats: Math.max(0.2, Math.min((bar + 1) * 4 - start, ev.durationBeats)),
-          velocity: Math.max(65, Math.min(126, Math.round(genreDef.baseVelocity + ev.velocityBoost + (rng() - 0.5) * 10))),
+          velocity: Math.max(65, Math.min(126, Math.round(opts.genreDef.baseVelocity + ev.velocityBoost + (opts.rng() - 0.5) * 10))),
           channel: 0
         })
       );
     });
   }
-
   return notes;
 }
 
@@ -208,7 +160,7 @@ export function generateBass({
   repetition = 70,
   variation = 30,
   octaveMove = 25,
-  noteDuration = 60, // mantido para compatibilidade retroativa
+  noteDuration = 60,
   sustain = 60,
   fragmentation = 25,
   kickMode = "independent",
@@ -223,57 +175,35 @@ export function generateBass({
   const safeBars = Math.max(1, Math.min(16, Math.trunc(Number(bars) || 4)));
   const baseOctave = Math.max(1, Math.min(3, octave + genreDef.octaveOffset));
   const rootMidiBase = (baseOctave + 1) * 12 + pitchClasses[0];
-  const effectiveSustain = sustain ?? noteDuration ?? genreDef.defaultSustain;
-  const effectiveFrag = fragmentation ?? genreDef.defaultFrag;
 
-  // Geração por candidatos: avalia 6 candidatos e escolhe o de maior pontuação musical
-  let bestNotes = [];
-  let bestEval = null;
-
-  for (let c = 0; c < 6; c++) {
-    const candidateNotes = generateSingleBassCandidate({
-      genreDef,
-      pitchClasses,
-      rootMidiBase,
-      algorithm,
-      bars: safeBars,
-      groove,
-      syncopation,
-      density,
-      complexity,
-      repetition,
-      variation,
-      octaveMove,
-      sustain: effectiveSustain,
-      fragmentation: effectiveFrag,
-      kickTrack,
-      kickMode,
-      rng
+  // Gera 8 candidatos e avalia com o MIS
+  const candidates = [];
+  for (let i = 0; i < 8; i++) {
+    const notes = generateCandidate({
+      genreDef, pitchClasses, rootMidiBase, algorithm, bars: safeBars,
+      groove, syncopation, density, complexity, repetition, variation, octaveMove,
+      sustain: sustain ?? noteDuration ?? genreDef.defaultSustain,
+      fragmentation: fragmentation ?? genreDef.defaultFrag,
+      kickTrack, kickMode, rng
     });
-    const evaluation = evaluateBassCandidate({
-      notes: candidateNotes,
-      root,
-      scaleId,
-      bars: safeBars,
-      sustain: effectiveSustain,
-      fragmentation: effectiveFrag,
-      syncopation
-    });
-    if (!bestEval || evaluation.total > bestEval.total) {
-      bestEval = evaluation;
-      bestNotes = candidateNotes;
-    }
+    const mis = evaluateMIS({ instrument: "bass", notes, root, scaleId, bars: safeBars, bpm, genre: genreDef.id });
+    candidates.push({ notes, mis });
   }
+
+  candidates.sort((a, b) => b.mis.score - a.mis.score);
+  const topPool = candidates.filter((c) => c.mis.score >= 70).slice(0, 3);
+  const pool = topPool.length > 0 ? topPool : [candidates[0]];
+  const chosen = pool[Math.floor(rng() * pool.length)];
 
   const track = createTrackData({
     name: `Bass - ${genreDef.name}`,
     channel: 0,
-    notes: bestNotes
+    notes: chosen.notes
   });
 
   return {
     track,
-    evaluation: bestEval,
+    mis: chosen.mis,
     meta: {
       genre: genreDef.id,
       genreName: genreDef.name,
@@ -284,8 +214,8 @@ export function generateBass({
       root,
       scaleId,
       seed: actualSeed,
-      score: bestEval.total,
-      avgDuration: bestEval.stats.avgDuration,
+      score: chosen.mis.score,
+      avgDuration: chosen.mis.stats.avgDuration,
       noteCount: track.notes.length,
       noteRange: track.notes.length
         ? `${midiToNote(Math.min(...track.notes.map((n) => n.midi)))} – ${midiToNote(Math.max(...track.notes.map((n) => n.midi)))}`

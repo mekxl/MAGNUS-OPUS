@@ -1,7 +1,7 @@
 /**
- * MAGNUS OPUS — Novo Gerador Inteligente de Lead (Hierárquico em 11 Etapas)
- * Constrói frases reais com contorno melódico, hierarquia tonal, durações expressivas,
- * pausas intencionais, desenvolvimento de motivos e avaliação de múltiplos candidatos.
+ * MAGNUS OPUS — Gerador Inteligente de Lead integrado ao MIS
+ * Gera 8 candidatos, descarta falhas graves, preserva diversidade
+ * e anexa o relatório completo `mis`.
  */
 
 import { getScalePitchClasses } from "../engines/theory/scales.js";
@@ -14,7 +14,7 @@ import {
   resolveDurationPalette,
   transformMotif
 } from "../engines/composition/motifEngine.js";
-import { evaluateLeadCandidate } from "../engines/composition/musicalEvaluator.js";
+import { evaluateMIS } from "../engines/composition/misEngine.js";
 
 export const LEAD_STYLES = Object.freeze({
   "dark-techno": Object.freeze({ id: "dark-techno", name: "Dark Techno", baseVelocity: 108, octaveOffset: 1, defaultContour: "descending" }),
@@ -57,7 +57,7 @@ function buildLeadMotif({ contour, density, avgDuration, rests, leaps, rng }) {
 
   while (cursor < 3.6 && motif.length < targetNotes) {
     const progress = cursor / 4;
-    const contourHeight = evaluateContour(contour, progress); // 0..1
+    const contourHeight = evaluateContour(contour, progress);
     const baseDur = palette[Math.floor(rng() * palette.length)];
     const dur = Math.min(4 - cursor, Math.max(0.25, baseDur));
 
@@ -73,7 +73,6 @@ function buildLeadMotif({ contour, density, avgDuration, rests, leaps, rng }) {
       degreeOffset = passingDegrees[Math.max(0, Math.min(passingDegrees.length - 1, idx))];
     }
 
-    // Salto controlado apenas quando permitido
     if (motif.length > 0 && rng() < (leaps / 100) * 0.45) {
       degreeOffset += rng() < 0.5 ? 2 : -2;
     }
@@ -85,7 +84,6 @@ function buildLeadMotif({ contour, density, avgDuration, rests, leaps, rng }) {
       velocityBoost: isStrongBeat ? 6 : -4
     });
 
-    // Pausa intencional entre motivos/notas
     const pauseChance = (rests / 100) * 0.65;
     const restBeats = rng() < pauseChance ? (rng() < 0.5 ? 0.5 : 0.75) : 0;
     cursor = Number((cursor + dur + restBeats).toFixed(3));
@@ -94,45 +92,26 @@ function buildLeadMotif({ contour, density, avgDuration, rests, leaps, rng }) {
   return motif;
 }
 
-function generateSingleLeadCandidate({
-  styleDef,
-  algorithm,
-  contour,
-  pitchClasses,
-  baseOctaveMidi,
-  minMidi,
-  maxMidi,
-  bars,
-  density,
-  avgDuration,
-  rests,
-  leaps,
-  motifRepetition,
-  variation,
-  rng
-}) {
-  const mainMotif = buildLeadMotif({ contour, density, avgDuration, rests, leaps, rng });
+function generateCandidate(opts) {
+  const mainMotif = buildLeadMotif(opts);
   const notes = [];
 
-  for (let bar = 0; bar < bars; bar++) {
+  for (let bar = 0; bar < opts.bars; bar++) {
     let phrase;
-    if (bar === 0) {
-      phrase = mainMotif;
-    } else if (bar === 1) {
-      phrase = rng() < motifRepetition / 100
+    if (bar === 0) phrase = mainMotif;
+    else if (bar === 1) {
+      phrase = opts.rng() < opts.motifRepetition / 100
         ? transformMotif(mainMotif, "literal")
-        : transformMotif(mainMotif, "rhythmic-variation", { variationAmount: variation / 100, rng });
+        : transformMotif(mainMotif, "rhythmic-variation", { variationAmount: opts.variation / 100, rng: opts.rng });
     } else if (bar === 2) {
-      phrase = algorithm === "hypnotic"
+      phrase = opts.algorithm === "hypnotic"
         ? transformMotif(mainMotif, "literal")
-        : transformMotif(mainMotif, "transpose", { shiftDegrees: algorithm === "anthemic" ? 2 : 1, rng });
+        : transformMotif(mainMotif, "transpose", { shiftDegrees: opts.algorithm === "anthemic" ? 2 : 1, rng: opts.rng });
     } else {
-      // Compasso final: conclusão/resolução na tônica ou quinta
-      phrase = transformMotif(mainMotif, "alter-end", { shiftDegrees: rng() < 0.75 ? 0 : 4, rng });
+      phrase = transformMotif(mainMotif, "alter-end", { shiftDegrees: opts.rng() < 0.75 ? 0 : 4, rng: opts.rng });
     }
 
-    // Call & Response: deixa respiro extra no 2º e 4º compasso
-    const keepCount = algorithm === "callResponse" && bar % 2 === 1
+    const keepCount = opts.algorithm === "callResponse" && bar % 2 === 1
       ? Math.max(1, Math.floor(phrase.length * 0.65))
       : phrase.length;
 
@@ -140,16 +119,15 @@ function generateSingleLeadCandidate({
       const start = bar * 4 + ev.startBeat;
       notes.push(
         createNoteEvent({
-          midi: degreeToLeadMidi(ev.degreeOffset, pitchClasses, baseOctaveMidi, minMidi, maxMidi),
+          midi: degreeToLeadMidi(ev.degreeOffset, opts.pitchClasses, opts.baseOctaveMidi, opts.minMidi, opts.maxMidi),
           startBeat: Number(start.toFixed(3)),
           durationBeats: Math.max(0.22, Math.min((bar + 1) * 4 - start, ev.durationBeats)),
-          velocity: Math.max(68, Math.min(125, Math.round(styleDef.baseVelocity + ev.velocityBoost + (rng() - 0.5) * 12))),
+          velocity: Math.max(68, Math.min(125, Math.round(opts.styleDef.baseVelocity + ev.velocityBoost + (opts.rng() - 0.5) * 12))),
           channel: 2
         })
       );
     });
   }
-
   return notes;
 }
 
@@ -176,7 +154,6 @@ export function generateLead({
   const pitchClasses = getScalePitchClasses(root, scaleId);
   const actualSeed = seed && Number(seed) > 0 ? Number(seed) : Math.floor(Math.random() * 1_000_000_000);
   const rng = createSeededRng(actualSeed);
-
   const safeBars = Math.max(1, Math.min(16, Math.trunc(Number(bars) || 4)));
   const safeRange = Math.max(7, Math.min(28, Math.round(Number(range) || 14)));
   const baseOctave = Math.max(3, Math.min(5, octave + styleDef.octaveOffset));
@@ -185,51 +162,31 @@ export function generateLead({
   const maxMidi = Math.min(91, minMidi + safeRange);
   const activeContour = contour || styleDef.defaultContour;
 
-  // Avalia 6 candidatos e escolhe o mais coerente
-  let bestNotes = [];
-  let bestEval = null;
-
-  for (let c = 0; c < 6; c++) {
-    const candidateNotes = generateSingleLeadCandidate({
-      styleDef,
-      algorithm,
-      contour: activeContour,
-      pitchClasses,
-      baseOctaveMidi,
-      minMidi,
-      maxMidi,
-      bars: safeBars,
-      density,
-      avgDuration,
-      rests,
-      leaps,
-      motifRepetition,
-      variation,
-      rng
+  const candidates = [];
+  for (let i = 0; i < 8; i++) {
+    const notes = generateCandidate({
+      styleDef, algorithm, contour: activeContour, pitchClasses,
+      baseOctaveMidi, minMidi, maxMidi, bars: safeBars,
+      density, avgDuration, rests, leaps, motifRepetition, variation, rng
     });
-    const evaluation = evaluateLeadCandidate({
-      notes: candidateNotes,
-      root,
-      scaleId,
-      bars: safeBars,
-      targetDuration: avgDuration,
-      targetRests: rests
-    });
-    if (!bestEval || evaluation.total > bestEval.total) {
-      bestEval = evaluation;
-      bestNotes = candidateNotes;
-    }
+    const mis = evaluateMIS({ instrument: "lead", notes, root, scaleId, bars: safeBars, bpm, genre: styleDef.id });
+    candidates.push({ notes, mis });
   }
+
+  candidates.sort((a, b) => b.mis.score - a.mis.score);
+  const topPool = candidates.filter((c) => c.mis.score >= 70).slice(0, 3);
+  const pool = topPool.length > 0 ? topPool : [candidates[0]];
+  const chosen = pool[Math.floor(rng() * pool.length)];
 
   const track = createTrackData({
     name: `Lead - ${styleDef.name}`,
     channel: 2,
-    notes: bestNotes
+    notes: chosen.notes
   });
 
   return {
     track,
-    evaluation: bestEval,
+    mis: chosen.mis,
     meta: {
       style: styleDef.id,
       styleName: styleDef.name,
@@ -241,8 +198,8 @@ export function generateLead({
       root,
       scaleId,
       seed: actualSeed,
-      score: bestEval.total,
-      avgDuration: bestEval.stats.avgDuration,
+      score: chosen.mis.score,
+      avgDuration: chosen.mis.stats.avgDuration,
       noteCount: track.notes.length,
       noteRange: track.notes.length
         ? `${midiToNote(Math.min(...track.notes.map((n) => n.midi)))} – ${midiToNote(Math.max(...track.notes.map((n) => n.midi)))}`

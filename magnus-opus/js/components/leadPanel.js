@@ -1,5 +1,6 @@
 /**
  * MAGNUS OPUS — Painel Interativo de Lead (Reconstruído) + Compatibilidade
+ * Com ícones de ajuda (?) e tooltips explicativos em cada parâmetro.
  */
 
 import { createCard } from "./ui/card.js";
@@ -9,6 +10,20 @@ import { createSelectField } from "./ui/selectField.js";
 import { createMessage } from "./ui/message.js";
 import { midiToNote } from "../engines/theory/notes.js";
 import { LEAD_STYLES, LEAD_ALGORITHMS, CONTOUR_TYPES } from "../generators/leadGenerator.js";
+
+function withHelp(fieldEl, text) {
+  const label = fieldEl.querySelector("label");
+  if (label && text) {
+    const tip = document.createElement("span");
+    tip.className = "help-tip";
+    tip.tabIndex = 0;
+    tip.textContent = "?";
+    tip.setAttribute("data-tip", text);
+    tip.setAttribute("aria-label", text);
+    label.appendChild(tip);
+  }
+  return fieldEl;
+}
 
 function renderLeadPreview(track) {
   const container = document.createElement("div");
@@ -95,19 +110,19 @@ export function renderLeadWorkspace(container, params, result, isLocked, compati
 
   const grid = document.createElement("div");
   grid.className = "controls-grid";
-  grid.appendChild(createSelectField({ id: "lead-style", label: "Estilo Musical", options: Object.values(LEAD_STYLES).map((s) => ({ value: s.id, label: s.name })), value: params.style, onChange: (v) => callbacks.onChangeParam("style", v) }));
-  grid.appendChild(createSelectField({ id: "lead-algorithm", label: "Algoritmo Melódico", options: Object.entries(LEAD_ALGORITHMS).map(([value, label]) => ({ value, label })), value: params.algorithm, onChange: (v) => callbacks.onChangeParam("algorithm", v) }));
-  grid.appendChild(createSelectField({ id: "lead-contour", label: "Contorno Melódico", options: Object.entries(CONTOUR_TYPES).map(([value, label]) => ({ value, label })), value: params.contour || "arch", onChange: (v) => callbacks.onChangeParam("contour", v) }));
-  grid.appendChild(createSelectField({ id: "lead-bars", label: "Compassos", options: [1, 2, 4, 8].map((b) => ({ value: String(b), label: `${b} Bar${b > 1 ? "s" : ""}` })), value: String(params.bars), onChange: (v) => callbacks.onChangeParam("bars", Number(v)) }));
+  grid.appendChild(withHelp(createSelectField({ id: "lead-style", label: "Estilo Musical", options: Object.values(LEAD_STYLES).map((s) => ({ value: s.id, label: s.name })), value: params.style, onChange: (v) => callbacks.onChangeParam("style", v) }), "Ajusta a força (velocity) e a oitava natural da melodia."));
+  grid.appendChild(withHelp(createSelectField({ id: "lead-algorithm", label: "Algoritmo Melódico", options: Object.entries(LEAD_ALGORITHMS).map(([value, label]) => ({ value, label })), value: params.algorithm, onChange: (v) => callbacks.onChangeParam("algorithm", v) }), "Define a estrutura da frase: motivo e resposta, pergunta e resposta (com pausas), hook crescente ou loop hipnótico."));
+  grid.appendChild(withHelp(createSelectField({ id: "lead-contour", label: "Contorno Melódico", options: Object.entries(CONTOUR_TYPES).map(([value, label]) => ({ value, label })), value: params.contour || "arch", onChange: (v) => callbacks.onChangeParam("contour", v) }), "Desenha a curva das notas: Arco sobe e desce; Ascendente gera tensão; Descendente soa mais sombrio."));
+  grid.appendChild(withHelp(createSelectField({ id: "lead-bars", label: "Compassos", options: [1, 2, 4, 8].map((b) => ({ value: String(b), label: `${b} Bar${b > 1 ? "s" : ""}` })), value: String(params.bars), onChange: (v) => callbacks.onChangeParam("bars", Number(v)) }), "Duração total da frase. 4 Bars costuma dar o melhor desenvolvimento."));
 
-  grid.appendChild(createSlider({ id: "lead-density", label: "Densidade", value: params.density, unit: "%", onChange: (v) => callbacks.onChangeParam("density", v) }));
-  grid.appendChild(createSlider({ id: "lead-avg-dur", label: "Duração Média", value: params.avgDuration ?? 62, unit: "%", onChange: (v) => callbacks.onChangeParam("avgDuration", v) }));
-  grid.appendChild(createSlider({ id: "lead-rests", label: "Quantidade de Pausas", value: params.rests ?? 35, unit: "%", onChange: (v) => callbacks.onChangeParam("rests", v) }));
-  grid.appendChild(createSlider({ id: "lead-range", label: "Extensão (Semitons)", min: 7, max: 24, value: params.range, unit: "st", onChange: (v) => callbacks.onChangeParam("range", v) }));
-  grid.appendChild(createSlider({ id: "lead-leaps", label: "Saltos Melódicos", value: params.leaps, unit: "%", onChange: (v) => callbacks.onChangeParam("leaps", v) }));
-  grid.appendChild(createSlider({ id: "lead-motif-rep", label: "Repetição de Motivos", value: params.motifRepetition, unit: "%", onChange: (v) => callbacks.onChangeParam("motifRepetition", v) }));
-  grid.appendChild(createSlider({ id: "lead-variation", label: "Variação", value: params.variation, unit: "%", onChange: (v) => callbacks.onChangeParam("variation", v) }));
-  grid.appendChild(createSlider({ id: "lead-complexity", label: "Complexidade", value: params.complexity, unit: "%", onChange: (v) => callbacks.onChangeParam("complexity", v) }));
+  grid.appendChild(withHelp(createSlider({ id: "lead-density", label: "Densidade", value: params.density, unit: "%", onChange: (v) => callbacks.onChangeParam("density", v) }), "Quantidade de notas da frase. Se estiver corrido demais, reduza para 30%–45%."));
+  grid.appendChild(withHelp(createSlider({ id: "lead-avg-dur", label: "Duração Média", value: params.avgDuration ?? 62, unit: "%", onChange: (v) => callbacks.onChangeParam("avgDuration", v) }), "Mais alto = notas longas e expressivas; mais baixo = notas curtas e rápidas."));
+  grid.appendChild(withHelp(createSlider({ id: "lead-rests", label: "Quantidade de Pausas", value: params.rests ?? 35, unit: "%", onChange: (v) => callbacks.onChangeParam("rests", v) }), "Controla os silêncios entre motivos para a melodia respirar e soar mais humana."));
+  grid.appendChild(withHelp(createSlider({ id: "lead-range", label: "Extensão (Semitons)", min: 7, max: 24, value: params.range, unit: "st", onChange: (v) => callbacks.onChangeParam("range", v) }), "Distância máxima entre a nota mais grave e a mais aguda (12st = 1 oitava)."));
+  grid.appendChild(withHelp(createSlider({ id: "lead-leaps", label: "Saltos Melódicos", value: params.leaps, unit: "%", onChange: (v) => callbacks.onChangeParam("leaps", v) }), "Chance de pular notas da escala em vez de andar em degraus. Baixo = mais suave; alto = mais dramático."));
+  grid.appendChild(withHelp(createSlider({ id: "lead-motif-rep", label: "Repetição de Motivos", value: params.motifRepetition, unit: "%", onChange: (v) => callbacks.onChangeParam("motifRepetition", v) }), "Garante que a ideia principal do 1º compasso seja reconhecível nos seguintes."));
+  grid.appendChild(withHelp(createSlider({ id: "lead-variation", label: "Variação", value: params.variation, unit: "%", onChange: (v) => callbacks.onChangeParam("variation", v) }), "Modificações sutis de ritmo ou nota nas repetições para manter o interesse."));
+  grid.appendChild(withHelp(createSlider({ id: "lead-complexity", label: "Complexidade", value: params.complexity, unit: "%", onChange: (v) => callbacks.onChangeParam("complexity", v) }), "Mistura de notas de passagem e transformações nas frases."));
 
   const controlsCard = createCard({ title: "Controles do Lead", tag: isLocked ? "TRAVADO" : `${globalConfig.root} · ${globalConfig.bpm} BPM`, children: [grid] });
 

@@ -1,5 +1,5 @@
 /**
- * MAGNUS OPUS — Painel Interativo de Lead (com (?) e MIS) + Compatibilidade
+ * MAGNUS OPUS — Painel Interativo de Lead (com (?), MIS e ACELERAR) + Compatibilidade
  */
 
 import { createCard } from "./ui/card.js";
@@ -9,6 +9,7 @@ import { createSelectField } from "./ui/selectField.js";
 import { createMessage } from "./ui/message.js";
 import { midiToNote } from "../engines/theory/notes.js";
 import { LEAD_STYLES, LEAD_ALGORITHMS, CONTOUR_TYPES } from "../generators/leadGenerator.js";
+import { ACCELERATE_INTENSITIES } from "../engines/composition/accelerateEngine.js";
 import { renderMISCard } from "./misCard.js";
 
 function withHelp(fieldEl, text) {
@@ -38,7 +39,7 @@ function renderLeadPreview(track) {
 
   const meta = document.createElement("div");
   meta.className = "visualizer-meta";
-  meta.innerHTML = `<span>Melodia Lead — 1º compasso (16 steps)</span><span>Total gerado: ${track.notes.length} notas</span>`;
+  meta.innerHTML = `<span>Melodia Lead — 1º compasso (azul = original · verde = acelerado)</span><span>Total: ${track.notes.length} notas</span>`;
   container.appendChild(meta);
 
   const grid = document.createElement("div");
@@ -53,13 +54,16 @@ function renderLeadPreview(track) {
     for (let step = 0; step < 16; step++) {
       const cellStart = step * 0.25;
       const cellEnd = cellStart + 0.25;
-      const hasNote = pool.some(
+      const matches = pool.filter(
         (n) => n.midi === midi && n.startBeat <= cellEnd - 0.05 && n.startBeat + n.durationBeats > cellStart + 0.04
       );
       const cell = document.createElement("div");
       const classes = ["grid-cell"];
       if (step % 4 === 0) classes.push("is-beat");
-      if (hasNote) classes.push("is-active-note");
+      if (matches.length > 0) {
+        const hasAccel = matches.some((n) => n.source === "accelerate");
+        classes.push(hasAccel ? "is-accel-note" : "is-active-note");
+      }
       cell.className = classes.join(" ");
       grid.appendChild(cell);
     }
@@ -72,7 +76,6 @@ function renderLeadPreview(track) {
 function renderCompatibilityCard(report) {
   const body = document.createElement("div");
   body.className = "control-stack";
-
   if (!report || !report.ready) {
     body.appendChild(createMessage({ text: report?.summary || "Gere ao menos duas camadas para ver a análise.", type: "info" }));
   } else {
@@ -84,11 +87,10 @@ function renderCompatibilityCard(report) {
       body.appendChild(row);
     });
   }
-
   return createCard({ title: "Compatibilidade: Bass · Sub Bass · Lead", tag: report?.ready ? report.summary : "AGUARDANDO", children: [body] });
 }
 
-export function renderLeadWorkspace(container, params, result, isLocked, compatibilityReport, globalConfig, callbacks) {
+export function renderLeadWorkspace(container, params, result, isLocked, compatibilityReport, globalConfig, callbacks, accelState = {}) {
   container.innerHTML = "";
 
   const headerCard = createCard({ className: "workspace-header" });
@@ -97,7 +99,7 @@ export function renderLeadWorkspace(container, params, result, isLocked, compati
   titleGroup.innerHTML = `
     <span class="workspace-kicker">Aba 02 · Melodia · Motor Inteligente</span>
     <h2>Lead</h2>
-    <p>Frases melódicas com contorno, pausas intencionais, avaliação MIS e exportação em <code>Lead.mid</code>.</p>
+    <p>Frases melódicas com contorno, pausas, avaliação MIS, <strong>ACELERAR</strong> não destrutivo e exportação em <code>Lead.mid</code>.</p>
   `;
 
   const actionBar = document.createElement("div");
@@ -107,6 +109,30 @@ export function renderLeadWorkspace(container, params, result, isLocked, compati
   actionBar.appendChild(createButton({ label: "Regenerar", variant: "secondary", disabled: isLocked, onClick: () => callbacks.onRegenerate() }));
   actionBar.appendChild(createButton({ label: "Baixar Lead.mid", variant: "secondary", disabled: !result, onClick: () => callbacks.onDownload() }));
   headerCard.append(titleGroup, actionBar);
+
+  // Barra ACELERAR
+  const accelBar = document.createElement("div");
+  accelBar.className = "accel-bar";
+  const accelSelect = document.createElement("select");
+  accelSelect.className = "pr-select";
+  Object.values(ACCELERATE_INTENSITIES).forEach((item) => {
+    const opt = document.createElement("option");
+    opt.value = item.id;
+    opt.textContent = item.name;
+    if ((accelState.intensity || "moderado") === item.id) opt.selected = true;
+    accelSelect.appendChild(opt);
+  });
+  accelSelect.addEventListener("change", () => callbacks.onChangeAccelIntensity?.(accelSelect.value));
+
+  accelBar.appendChild(createButton({ label: "ACELERAR", variant: "primary", className: "transport-btn", disabled: !result || isLocked, onClick: () => callbacks.onAccelerate?.() }));
+  accelBar.appendChild(accelSelect);
+  if (accelState.isAccelerated) {
+    accelBar.appendChild(createButton({ label: "Original", variant: "ghost", className: "transport-btn", onClick: () => callbacks.onRestoreOriginal?.() }));
+    const info = document.createElement("span");
+    info.style.cssText = "font-size:0.78rem;color:#2dd483;font-family:ui-monospace,monospace;";
+    info.textContent = `+${accelState.addedCount || 0} notas · MIS ${accelState.originalScore ?? "?"} → ${result?.mis?.score ?? "?"}`;
+    accelBar.appendChild(info);
+  }
 
   const grid = document.createElement("div");
   grid.className = "controls-grid";
@@ -135,7 +161,7 @@ export function renderLeadWorkspace(container, params, result, isLocked, compati
   const visCard = createCard({
     title: "Visualização — Lead",
     tag: result ? `${result.meta.noteCount} NOTAS` : "VAZIO",
-    children: [result ? infoRow : null, renderLeadPreview(result?.track)]
+    children: [result ? infoRow : null, accelBar, renderLeadPreview(result?.track)]
   });
 
   container.append(

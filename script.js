@@ -8,6 +8,10 @@ import { checkLayersCompatibility } from "./magnus-opus/js/engines/theory/compat
 import { audioEngine } from "./magnus-opus/js/engines/audio/audioEngine.js";
 import { accelerateMelody } from "./magnus-opus/js/engines/composition/accelerateEngine.js";
 
+import { musicalContext } from "./magnus-opus/js/engines/core/musicalContext.js";
+import { historyManager } from "./magnus-opus/js/engines/core/historyManager.js";
+import { adaptiveEngine } from "./magnus-opus/js/engines/core/adaptiveEngine.js";
+
 import {
   resolvePersonaProfile,
   applyPersonaToGeneratorParams,
@@ -43,13 +47,15 @@ import { renderMelodicWorkspace } from "./magnus-opus/js/components/melodicPanel
 import { renderDrumsWorkspace } from "./magnus-opus/js/components/drumsPanel.js";
 import { renderPersonaWorkspace } from "./magnus-opus/js/components/personaPanel.js";
 import { renderMixerWorkspace } from "./magnus-opus/js/components/mixerPanel.js";
+import { renderCompositionOverview } from "./magnus-opus/js/components/compositionOverview.js";
 
 const makeGenId = (prefix) => `${prefix}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1000)}`;
 
 const CATEGORIES = [
-  { id: "personas", indexLabel: "00", name: "Personas", role: "Identidade" },
+  { id: "overview", indexLabel: "00", name: "Overview", role: "MIC" },
+  { id: "personas", indexLabel: "01", name: "Personas", role: "Identidade" },
   {
-    id: "synth", indexLabel: "01", name: "Synth", role: "Experimental", fileName: "Synth.mid",
+    id: "synth", indexLabel: "02", name: "Synth", role: "Experimental", fileName: "Synth.mid",
     description: "Sequências sintéticas próprias.",
     controls: [
       { id: "mode", label: "Modo Synth", type: "select", options: Object.entries(SYNTH_MODES).map(([value, label]) => ({ value, label })) },
@@ -59,9 +65,9 @@ const CATEGORIES = [
       { id: "variation", label: "Variação", type: "range", min: 0, max: 100, unit: "%" }
     ]
   },
-  { id: "lead", indexLabel: "02", name: "Lead", role: "Melodia" },
+  { id: "lead", indexLabel: "03", name: "Lead", role: "Melodia" },
   {
-    id: "pad", indexLabel: "03", name: "Pad", role: "Atmosfera", fileName: "Pad.mid",
+    id: "pad", indexLabel: "04", name: "Pad", role: "Atmosfera", fileName: "Pad.mid",
     description: "Acordes sustentados e camadas atmosféricas.",
     controls: [
       { id: "atmosphere", label: "Atmosfera", type: "select", options: Object.values(PAD_ATMOSPHERES).map((a) => ({ value: a.id, label: a.name })) },
@@ -74,7 +80,7 @@ const CATEGORIES = [
     ]
   },
   {
-    id: "pluck", indexLabel: "04", name: "Pluck", role: "Percussivo", fileName: "Pluck.mid",
+    id: "pluck", indexLabel: "05", name: "Pluck", role: "Percussivo", fileName: "Pluck.mid",
     description: "Notas curtas e percussivas.",
     controls: [
       { id: "bars", label: "Compassos", type: "select", isNumber: true, options: [1, 2, 4, 8].map((b) => ({ value: String(b), label: `${b} Bar${b > 1 ? "s" : ""}` })) },
@@ -87,7 +93,7 @@ const CATEGORIES = [
     ]
   },
   {
-    id: "arp", indexLabel: "05", name: "Arp", role: "Arpejo", fileName: "Arp.mid",
+    id: "arp", indexLabel: "06", name: "Arp", role: "Arpejo", fileName: "Arp.mid",
     description: "Arpejos sincronizados com acordes.",
     controls: [
       { id: "direction", label: "Direção", type: "select", options: Object.entries(ARP_DIRECTIONS).map(([value, label]) => ({ value, label })) },
@@ -102,7 +108,7 @@ const CATEGORIES = [
     ]
   },
   {
-    id: "chord-stab", indexLabel: "06", name: "Chord / Stab", role: "Harmonia", fileName: "Chord_Stab.mid",
+    id: "chord-stab", indexLabel: "07", name: "Chord / Stab", role: "Harmonia", fileName: "Chord_Stab.mid",
     description: "Stabs curtos e acordes sincopados.",
     controls: [
       { id: "genre", label: "Gênero", type: "select", options: Object.values(STAB_GENRES).map((g) => ({ value: g.id, label: g.name })) },
@@ -114,10 +120,10 @@ const CATEGORIES = [
       { id: "complexity", label: "Complexidade", type: "range", min: 0, max: 100, unit: "%" }
     ]
   },
-  { id: "bass", indexLabel: "07", name: "Bass", role: "Graves" },
-  { id: "sub-bass", indexLabel: "08", name: "Sub Bass", role: "Subgraves" },
-  { id: "drums", indexLabel: "09", name: "Drums", role: "Ritmo" },
-  { id: "mixer", indexLabel: "10", name: "Mixer & Preview", role: "Áudio + Piano Roll" }
+  { id: "bass", indexLabel: "08", name: "Bass", role: "Graves" },
+  { id: "sub-bass", indexLabel: "09", name: "Sub Bass", role: "Subgraves" },
+  { id: "drums", indexLabel: "10", name: "Drums", role: "Ritmo" },
+  { id: "mixer", indexLabel: "11", name: "Mixer & Preview", role: "Áudio + Piano Roll" }
 ];
 
 const personaState = {
@@ -157,8 +163,9 @@ const drumGenerators = {
   cymbals: generateCymbals
 };
 
-let activeCategoryId = "bass";
+let activeCategoryId = "overview";
 let selectedEditId = "bass";
+let activeEnergyCurve = "progressive-build";
 
 function getProfileForInstrument(instrumentId) {
   const overrideId = personaState.perInstrument[instrumentId];
@@ -229,14 +236,18 @@ function init() {
     if (!slot || slot.locked) return false;
     const cfg = musicalState.getEffectiveConfig(id);
     const seed = forceRandom ? null : cfg.seed > 0 ? cfg.seed : null;
-    const base = { root: cfg.root, scaleId: cfg.scale, octave: cfg.octave, bpm: cfg.bpm, ...slot.params, seed };
+    const tunedParams = adaptiveEngine.applyToParams(slot.params);
+    const base = { root: cfg.root, scaleId: cfg.scale, octave: cfg.octave, bpm: cfg.bpm, ...tunedParams, seed };
 
     if (id === "bass") slot.result = generateBass({ ...base, kickTrack: drumsResults.kick?.track || null });
     if (id === "sub-bass") slot.result = generateSubBass({ ...base, referenceBassTrack: slot.params.useBassRef && stateMap.bass.result ? stateMap.bass.result.track : null });
     if (id === "lead") slot.result = generateLead(base);
-    if (id === "pad") slot.result = generatePad(base);
+    if (id === "pad") {
+      slot.result = generatePad(base);
+      if (slot.result?.progression) musicalContext.setProgression(slot.result.progression);
+    }
     if (id === "pluck") slot.result = generatePluck(base);
-    if (id === "arp") slot.result = generateArp({ ...base, progression: stateMap.pad.result?.progression || null });
+    if (id === "arp") slot.result = generateArp({ ...base, progression: musicalContext.progression || stateMap.pad.result?.progression || null });
     if (id === "chord-stab") slot.result = generateChordStab(base);
     if (id === "synth") slot.result = generateSynth(base);
 
@@ -246,6 +257,9 @@ function init() {
     }
 
     slot.generationId = makeGenId(id);
+    musicalContext.registerLayer(id, { track: slot.result?.track, meta: slot.result?.meta, mis: slot.result?.mis });
+    historyManager.push(id, slot.result, forceRandom ? "Regeneração" : "Geração");
+
     if (!selectedEditId) selectedEditId = id;
     if (rerender) {
       const scoreText = slot.result.meta.score ? ` · MIS ${slot.result.meta.score}/100` : "";
@@ -275,24 +289,12 @@ function init() {
       ...slot.baseResult,
       track: { ...slot.baseResult.track, notes: acc.notes },
       mis: acc.acceleratedMis,
-      meta: {
-        ...slot.baseResult.meta,
-        noteCount: acc.notes.length,
-        score: acc.acceleratedMis.score,
-        avgDuration: acc.acceleratedMis.stats.avgDuration
-      }
+      meta: { ...slot.baseResult.meta, noteCount: acc.notes.length, score: acc.acceleratedMis.score, avgDuration: acc.acceleratedMis.stats.avgDuration }
     };
-    slot.accel = {
-      intensity: acc.intensity,
-      isAccelerated: true,
-      addedCount: acc.addedCount,
-      originalScore: acc.originalMis.score
-    };
-    status.setStatus(
-      "success",
-      `${id.toUpperCase()} acelerado (${acc.intensity}): +${acc.addedCount} nota(s) adicionada(s), MIS ${acc.originalMis.score} → ${acc.acceleratedMis.score}.`,
-      "Acelerado"
-    );
+    slot.accel = { intensity: acc.intensity, isAccelerated: true, addedCount: acc.addedCount, originalScore: acc.originalMis.score };
+    musicalContext.registerLayer(id, { track: slot.result.track, meta: slot.result.meta, mis: slot.result.mis });
+    historyManager.push(id, slot.result, `ACELERAR (${acc.intensity})`);
+    status.setStatus("success", `${id.toUpperCase()} acelerado: +${acc.addedCount} nota(s), MIS ${acc.originalMis.score} → ${acc.acceleratedMis.score}.`, "Acelerado");
     openTab(id);
   }
 
@@ -301,7 +303,7 @@ function init() {
     if (!slot?.baseResult) return;
     slot.result = cloneResult(slot.baseResult);
     slot.accel = { ...slot.accel, isAccelerated: false, addedCount: 0, originalScore: slot.baseResult?.mis?.score ?? null };
-    status.setStatus("idle", `${id.toUpperCase()} restaurado para a versão original.`, "Original");
+    musicalContext.registerLayer(id, { track: slot.result.track, meta: slot.result.meta, mis: slot.result.mis });
     openTab(id);
   }
 
@@ -320,6 +322,7 @@ function init() {
       swing: drumsParams.swing
     });
     drumsState[id].generationId = makeGenId(id);
+    if (id === "kick") musicalContext.registerLayer("kick", { track: drumsResults[id].track, meta: drumsResults[id].meta });
     return true;
   }
 
@@ -337,18 +340,62 @@ function init() {
     if (tabsController) tabsController.setActive(category.id);
     const cfg = musicalState.getEffectiveConfig(category.id);
 
+    if (category.id === "overview") {
+      const rows = Object.entries(stateMap).map(([id, slot]) => ({
+        id,
+        name: CATEGORIES.find((c) => c.id === id)?.name || id,
+        role: musicalContext.getInstrumentRole(id),
+        generated: Boolean(slot.result?.track?.notes?.length),
+        locked: slot.locked,
+        noteCount: slot.result?.track?.notes?.length || 0,
+        misScore: slot.result?.mis?.score ?? null
+      }));
+      const compat = checkLayersCompatibility({ bass: stateMap.bass.result, subBass: stateMap["sub-bass"].result, lead: stateMap.lead.result, globalConfig: musicalState.getGlobalConfig() });
+      renderCompositionOverview(
+        workspaceArea,
+        {
+          rows,
+          globalConfig: musicalState.getGlobalConfig(),
+          energyCurve: activeEnergyCurve,
+          adaptiveSummary: adaptiveEngine.getSummary(),
+          compatibilityReport: compat,
+          progressionLabel: musicalContext.progression?.symbolSequence || "—"
+        },
+        {
+          onChangeRole: (id, role) => { musicalContext.setInstrumentRole(id, role); openTab("overview"); },
+          onGenerateOne: (id) => { runGenerator(id, false, false); openTab("overview"); },
+          onGeneratePending: () => {
+            let count = 0;
+            Object.keys(stateMap).forEach((id) => {
+              if (!stateMap[id].result && !stateMap[id].locked) {
+                if (runGenerator(id, false, false)) count++;
+              }
+            });
+            status.setStatus("success", `${count} camada(s) pendente(s) gerada(s) dentro do contexto MIC.`, "Overview");
+            openTab("overview");
+          },
+          onOpenTab: (id) => openTab(id),
+          onOpenMixer: () => openTab("mixer"),
+          onChangeEnergyCurve: (curveId) => { activeEnergyCurve = curveId; openTab("overview"); },
+          onFeedback: (tag) => {
+            adaptiveEngine.recordFeedback(tag, activeCategoryId);
+            status.setStatus("success", `Feedback "${tag}" salvo no Adaptive Engine.`, "Aprendizado");
+            openTab("overview");
+          },
+          onResetAdaptive: () => {
+            adaptiveEngine.reset();
+            status.setStatus("idle", "Preferências adaptativas resetadas.", "Reset");
+            openTab("overview");
+          }
+        }
+      );
+      return;
+    }
+
     if (category.id === "mixer") {
       renderMixerWorkspace(
         workspaceArea,
-        {
-          layers: getAllMixerLayers(),
-          selectedEditId,
-          isPlaying: audioEngine.isPlaying,
-          loopEnabled: audioEngine.loop,
-          masterVolume: audioEngine.masterVolume,
-          bpm: cfg.bpm,
-          bars: cfg.bars
-        },
+        { layers: getAllMixerLayers(), selectedEditId, isPlaying: audioEngine.isPlaying, loopEnabled: audioEngine.loop, masterVolume: audioEngine.masterVolume, bpm: cfg.bpm, bars: cfg.bars },
         {
           onPlay: () => {
             audioEngine.play({
@@ -438,22 +485,15 @@ function init() {
     }
 
     if (category.id === "bass") {
-      renderBassWorkspace(
-        workspaceArea,
-        stateMap.bass.params,
-        stateMap.bass.result,
-        cfg,
-        {
-          onChangeParam: (k, v) => { stateMap.bass.params[k] = v; },
-          onGenerate: () => runGenerator("bass", false),
-          onRegenerate: () => runGenerator("bass", true),
-          onDownload: () => exportLayer("bass", "Bass.mid"),
-          onChangeAccelIntensity: (val) => { stateMap.bass.accel.intensity = val; },
-          onAccelerate: () => runAccelerate("bass"),
-          onRestoreOriginal: () => restoreOriginal("bass")
-        },
-        stateMap.bass.accel
-      );
+      renderBassWorkspace(workspaceArea, stateMap.bass.params, stateMap.bass.result, cfg, {
+        onChangeParam: (k, v) => { stateMap.bass.params[k] = v; },
+        onGenerate: () => runGenerator("bass", false),
+        onRegenerate: () => runGenerator("bass", true),
+        onDownload: () => exportLayer("bass", "Bass.mid"),
+        onChangeAccelIntensity: (val) => { stateMap.bass.accel.intensity = val; },
+        onAccelerate: () => runAccelerate("bass"),
+        onRestoreOriginal: () => restoreOriginal("bass")
+      }, stateMap.bass.accel);
       return;
     }
 
@@ -470,25 +510,16 @@ function init() {
 
     if (category.id === "lead") {
       const compat = checkLayersCompatibility({ bass: stateMap.bass.result, subBass: stateMap["sub-bass"].result, lead: stateMap.lead.result, globalConfig: musicalState.getGlobalConfig() });
-      renderLeadWorkspace(
-        workspaceArea,
-        stateMap.lead.params,
-        stateMap.lead.result,
-        stateMap.lead.locked,
-        compat,
-        cfg,
-        {
-          onChangeParam: (k, v) => { stateMap.lead.params[k] = v; },
-          onToggleLock: () => { stateMap.lead.locked = !stateMap.lead.locked; openTab("lead"); },
-          onGenerate: () => runGenerator("lead", false),
-          onRegenerate: () => runGenerator("lead", true),
-          onDownload: () => exportLayer("lead", "Lead.mid"),
-          onChangeAccelIntensity: (val) => { stateMap.lead.accel.intensity = val; },
-          onAccelerate: () => runAccelerate("lead"),
-          onRestoreOriginal: () => restoreOriginal("lead")
-        },
-        stateMap.lead.accel
-      );
+      renderLeadWorkspace(workspaceArea, stateMap.lead.params, stateMap.lead.result, stateMap.lead.locked, compat, cfg, {
+        onChangeParam: (k, v) => { stateMap.lead.params[k] = v; },
+        onToggleLock: () => { stateMap.lead.locked = !stateMap.lead.locked; openTab("lead"); },
+        onGenerate: () => runGenerator("lead", false),
+        onRegenerate: () => runGenerator("lead", true),
+        onDownload: () => exportLayer("lead", "Lead.mid"),
+        onChangeAccelIntensity: (val) => { stateMap.lead.accel.intensity = val; },
+        onAccelerate: () => runAccelerate("lead"),
+        onRestoreOriginal: () => restoreOriginal("lead")
+      }, stateMap.lead.accel);
       return;
     }
 
@@ -509,7 +540,21 @@ function init() {
 
   try {
     tabsController = renderTabs(tabList, CATEGORIES, activeCategoryId, openTab);
-    musicalState.subscribe((cfg) => { audioEngine.setBpm(cfg.bpm); updateSessionReadout(cfg); openTab(activeCategoryId); });
+    musicalState.subscribe((cfg) => {
+      audioEngine.setBpm(cfg.bpm);
+      musicalContext.updateConfig({
+        root: cfg.root,
+        scaleId: cfg.scale,
+        bpm: cfg.bpm,
+        timeSignature: cfg.timeSignature,
+        bars: cfg.bars,
+        octave: cfg.octave,
+        complexity: cfg.complexity,
+        seed: cfg.seed
+      });
+      updateSessionReadout(cfg);
+      openTab(activeCategoryId);
+    });
 
     document.getElementById("global-bpm")?.addEventListener("input", (e) => musicalState.updateGlobalConfig({ bpm: Number(e.target.value) }));
     document.getElementById("global-time-signature")?.addEventListener("change", (e) => musicalState.updateGlobalConfig({ timeSignature: e.target.value }));
@@ -529,7 +574,7 @@ function init() {
     document.getElementById("global-seed")?.addEventListener("input", (e) => musicalState.updateGlobalConfig({ seed: Number(e.target.value) }));
 
     updateSessionReadout(musicalState.getGlobalConfig());
-    openTab("bass");
+    openTab("overview");
     status.setStatus("idle");
   } catch (err) {
     console.error(err);

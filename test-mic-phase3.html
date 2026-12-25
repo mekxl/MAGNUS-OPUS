@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MAGNUS OPUS — MIC Fase 3 (Relacionamentos & Controles)</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .test-shell { max-width: 900px; margin: 28px auto; padding: 0 20px 40px; display: flex; flex-direction: column; gap: 16px; }
+    .test-list { display: flex; flex-direction: column; gap: 8px; }
+    .test-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 8px; background: #0e1118; border: 1px solid rgba(255,255,255,0.08); font-size: 0.88rem; }
+    .test-item.pass { border-left: 3px solid #2dd483; }
+    .test-item.fail { border-left: 3px solid #f25f5c; }
+    .test-badge { font-family: ui-monospace, monospace; font-size: 0.72rem; font-weight: 800; padding: 3px 8px; border-radius: 999px; }
+    .test-badge.pass { color: #2dd483; background: rgba(45,212,131,0.14); }
+    .test-badge.fail { color: #f25f5c; background: rgba(242,95,92,0.14); }
+    .back-link { color: #86a0ff; text-decoration: none; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <main class="test-shell">
+    <header class="panel">
+      <div class="panel-header">
+        <h2>MAGNUS OPUS · MIC Fase 3</h2>
+        <span class="panel-tag" id="summary-tag">Executando...</span>
+      </div>
+      <h1 style="font-size: 1.4rem; margin-bottom: 6px;">Relações entre Instrumentos, Roles & Controles Musicais</h1>
+      <a class="back-link" href="index.html">← Voltar para a interface principal</a>
+    </header>
+    <section class="panel">
+      <div class="panel-header"><h3>Resultados</h3><span class="panel-tag">FASE 3</span></div>
+      <div class="test-list" id="test-list"></div>
+    </section>
+  </main>
+  <script type="module">
+    import { runMicPhase3Tests } from "./magnus-opus/js/engines/core/micPhase3.test.js";
+    const listEl = document.getElementById("test-list");
+    const summaryTag = document.getElementById("summary-tag");
+    const results = runMicPhase3Tests();
+    const passed = results.filter((r) => r.passed).length;
+    summaryTag.textContent = `${passed}/${results.length} PASS`;
+    if (passed === results.length) {
+      summaryTag.style.color = "#2dd483";
+      summaryTag.style.borderColor = "rgba(45,212,131,0.45)";
+      summaryTag.style.background = "rgba(45,212,131,0.12)";
+    }
+    results.forEach((r) => {
+      const row = document.createElement("div");
+      row.className = `test-item ${r.passed ? "pass" : "fail"}`;
+      row.innerHTML = `<div>${r.passed ? r.name : `${r.name} — ${r.detail}`}</div><span class="test-badge ${r.passed ? "pass" : "fail"}">${r.passed ? "PASS" : "FAIL"}</span>`;
+      listEl.appendChild(row);
+    });
+    console.table(results);
+  </script>
+</body>
+</html>
